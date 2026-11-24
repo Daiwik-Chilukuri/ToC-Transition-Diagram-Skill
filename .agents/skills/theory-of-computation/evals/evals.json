@@ -1,5 +1,5 @@
 {
-  "skill": "automata-pipeline",
+  "skill": "theory-of-computation",
   "notes": "Scenario checks for triggering and behaviour. Grade each response against its expectations; tool-verifiable expectations name the command that settles them.",
   "evals": [
     {
@@ -8,7 +8,7 @@
       "should_trigger": true,
       "expectations": [
         "States carry remainder invariants and the transition uses (10r + d) mod 3, noting the radix",
-        "A spec is rendered with render_automaton.py and exits 0; the HTML link points to a file that exists",
+        "A spec is rendered with a single toc.py render call that exits 0; the HTML link points to a file that exists",
         "Quintuple, total transition table, and accepted and rejected configuration traces are given"
       ]
     },
@@ -38,7 +38,7 @@
       "should_trigger": true,
       "expectations": [
         "Decomposes into i > j and i < j around a matched core",
-        "Runs cfg_tools.py compare against an independent predicate and reports finite agreement as evidence only",
+        "Runs toc.py compare against an independent predicate and reports finite agreement as evidence only",
         "Gives variable meanings, a leftmost derivation, and a soundness/completeness argument"
       ]
     },

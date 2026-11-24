@@ -1,80 +1,81 @@
 # ToC Transition Diagram Skill
 
-An AI agent skill for theory-of-computation coursework: finite automata, regular expressions, pumping-lemma proofs, context-free grammars, and pushdown automata. It pairs proof-oriented reference notes with standard-library Python tools that **validate** constructions and render them as dark academic diagrams with interactive simulators.
+An AI agent skill for theory-of-computation coursework: finite automata, regular expressions, pumping-lemma proofs, context-free grammars, and pushdown automata. It combines proof-oriented reference notes with one standard-library Python tool, `toc.py`, which validates a construction, renders it as a typeset interactive page, and prints the formal tuple, transition table, and traces ready to paste into an answer.
 
-The notes follow two lecture modules: *Finite State Automata and Regular Languages* (`regular_Sept_30.pdf`) and *Context-Free Languages and Pushdown Automata* (`Context_free_Oct_26.pdf`). The PDFs are not bundled; [lecture context](.agents/skills/automata-pipeline/references/lecture_context.md) maps their sections and exercises and records corrections.
+The notes follow two lecture modules: *Finite State Automata and Regular Languages* (`regular_Sept_30.pdf`) and *Context-Free Languages and Pushdown Automata* (`Context_free_Oct_26.pdf`). The PDFs are not bundled; [lecture context](.agents/skills/theory-of-computation/references/lecture_context.md) maps their sections and exercises and records corrections.
 
-## What the skill covers
+## Layout: what is the skill and what is not
 
-| Area | Highlights |
+```
+.agents/skills/theory-of-computation/     ← the skill: copy this folder to reuse it elsewhere
+├── SKILL.md                  entry point: routing, workflow, compact spec example, answer formats
+├── references/               one topic per file (DFA, NFA, subsets, regex, pumping, CFG, PDA, practice, tools, lecture map)
+├── scripts/toc.py            the only command: render, trace, and grammar subcommands
+├── scripts/toclib/           library: machine model, simulators, layout, SVG, page builder, grammars
+│   └── assets/               page template, CSS, simulator and UI JavaScript
+├── examples/                 four small format examples (DFA, NFA, PDA, grammar)
+└── evals/evals.json          trigger and behaviour scenarios for evaluating the skill
+.claude/skills/theory-of-computation → symlink to the same folder (Claude Code discovery)
+AGENTS.md                     repository rules; CLAUDE.md and GEMINI.md import it
+tests/selftest.py             maintainer checks (not used when answering questions)
+tests/fixtures/               lecture machines and grammars used by the self-test
+toc-out/                      working files created while answering (git-ignored)
+```
+
+### What the AI actually reads
+
+| When | Loaded into the model's context |
 |---|---|
-| Finite automata | DFA invariants and induction, product constructions, ε-NFA union/concatenation/star/reversal, subset construction |
-| Regular expressions | Semantics and identities, regex → ε-NFA, the lecture's $R_{ij}^{(k)}$ recurrence |
-| Nonregularity | Pumping-lemma quantifier game, closure reductions |
-| Context-free grammars | Design by closure, verified design patterns, parse trees, leftmost derivations, ambiguity, regular grammars ↔ NFAs |
-| Pushdown automata | Lecture acceptance (final state + empty stack), design patterns, CFL ∩ regular, union/concatenation/star, CFG → PDA |
-| Practice | One exercise at a time, graded hints, answer checking with counterexamples |
+| Always | the `name` and `description` lines of `SKILL.md` (~140 tokens) |
+| When a question matches | the rest of `SKILL.md` (~1.6k tokens), including a compact spec example |
+| Only if the task needs it | one or two files from `references/` |
+| Rarely | a file from `examples/`, if the agent is unsure of the spec format |
+| Never (executed, not read) | `scripts/`, `toclib/assets/`, `tests/`, `evals/` |
 
-## Using it with an agent
+The tool's output (a Markdown report of tens of lines) is what returns to the model after a render.
 
-The skill lives in `.agents/skills/automata-pipeline/` (entry point `SKILL.md`). `AGENTS.md` holds the repository rules; `CLAUDE.md` and `GEMINI.md` import it, and `.claude/skills/automata-pipeline` links to the same skill so Claude Code discovers it too. Ask naturally, for example:
+### What stays on your machine
 
-- "Design a DFA for binary strings whose decimal value is divisible by 3."
-- "Is `E → E+E | E×E | (E) | a` ambiguous? Show two parse trees."
-- "Convert `S → aS | aA, A → aAb | ε` to a PDA and trace `aaabb`."
-- "Quiz me on PDA design, one question at a time."
+Answering a question creates `toc-out/<problem>/` in the current directory, holding the spec the agent wrote, `<problem>.html` (interactive page), and `<problem>.svg` (diagram). `toc-out/` is in `.gitignore`, so it is never committed or pushed; delete it whenever you like. Python's `__pycache__/` is ignored too. Nothing else is written.
 
-## Tools
+## The tool
 
-Requires Python 3.10+. Node.js is optional (used only by the test harness to execute the shipped JavaScript simulator).
+Requires Python 3.10+. Node.js is optional (the self-test uses it to execute the page's simulator).
 
 ```bash
-# Validate + render a DFA / NFA / ε-NFA / product DFA / PDA spec
-python scripts/render_automaton.py --spec scripts/examples/pda_0n1n.json --out artifacts/pda_0n1n.html --svg artifacts/pda_0n1n.svg
-
-# Grammar toolkit
-python scripts/cfg_tools.py check     --grammar scripts/examples/grammars/expr_unambiguous.cfg --max-len 5
-python scripts/cfg_tools.py compare   --text "S -> aSbS | bSaS | ε" --predicate "w.count('a') == w.count('b')" --max-len 8
-python scripts/cfg_tools.py derive    --grammar scripts/examples/grammars/balanced_parens.cfg --input "(())()" --trees 2 --out artifacts/parens.html
-python scripts/cfg_tools.py ambiguity --grammar scripts/examples/grammars/expr_ambiguous.cfg --max-len 5
-python scripts/cfg_tools.py to-pda    --grammar scripts/examples/grammars/anbn.cfg --out specs/anbn_pda.json
-python scripts/cfg_tools.py to-nfa    --grammar scripts/examples/grammars/right_regular_aibj.cfg --out specs/aibj_nfa.json
-python scripts/cfg_tools.py from-nfa  --spec scripts/examples/fig1_11_nfa.json
-
-# Full verification
-python scripts/test_pipeline.py
+TOC=.agents/skills/theory-of-computation/scripts/toc.py
+python $TOC render .agents/skills/theory-of-computation/examples/pda_0n1n.json --out toc-out/demo --trace 0011 0101
+python $TOC trace  .agents/skills/theory-of-computation/examples/nfa_ends_01.json 0101 ε
+python $TOC check     --text "E -> E+T | T; T -> T*F | F; F -> (E) | a"
+python $TOC compare   --text "S -> aSbS | bSaS | ε" --predicate "w.count('a') == w.count('b')" --max-len 8
+python $TOC derive    --text "S -> SS | (S) | ε" --input "(())()" --trees 2 --out toc-out/parens/tree.html
+python $TOC ambiguity --text "E -> E+E | E*E | (E) | a" --max-len 5
+python $TOC cfg-to-pda --text "S -> 0S1 | ε" --out toc-out/anbn/anbn_pda.json
+python $TOC fa-to-cfg .agents/skills/theory-of-computation/examples/dfa_even_zeros.json
+python tests/selftest.py
 ```
 
-`render_automaton.py` refuses to render (exit 2, with reasons) when a DFA is partial or nondeterministic, ε appears in the alphabet, a PDA uses undeclared stack symbols, or any `test_case` disagrees with the machine. The HTML simulator steps through the input, highlights active states, shows NFA state sets, and for PDAs lists every reachable configuration `(state, unread input, stack)` plus an accepting witness trace.
+`render` refuses (exit 2, with the reason) partial or nondeterministic DFAs, ε in the alphabet, undeclared stack symbols, and any test word the machine gets wrong, so a broken construction never produces a page. A typical render takes about 50 ms.
 
-`test_pipeline.py` checks every fixture with Python reference simulators **and** with the JavaScript simulator embedded in the generated HTML, round-trips every bundled grammar through CFG → PDA (and regular grammar ↔ NFA), compares the lecture grammars with independent recognizers, and exercises the CLIs.
-
-The spec format is documented in [rendering and artifacts](.agents/skills/automata-pipeline/references/rendering_and_artifacts.md). Minimal PDA edge:
+A compact spec:
 
 ```json
-{"from": "q2", "to": "q3", "rules": [{"read": "1", "pop": "0", "push": "ε"}]}
+{"name": "even_zeros", "type": "dfa", "title": "Strings with an even number of 0s",
+ "language": "L = \\{ w \\in \\{0,1\\}^* : \\#_0(w) \\text{ is even} \\}",
+ "alphabet": "01", "start": "q0", "accept": ["q0"],
+ "delta": {"q0": {"0": "q1", "1": "q0"}, "q1": {"0": "q0", "1": "q1"}},
+ "tests": {"accept": ["", "00", "1010"], "reject": ["0", "10"]}}
 ```
 
-## Layout
+The full schema (PDA rows, layout hints, labels, notes) is in [tools](.agents/skills/theory-of-computation/references/tools.md).
 
-```
-.agents/skills/automata-pipeline/
-├── SKILL.md                     entry point: routing, workflow, solution formats, guardrails
-├── references/                  one topic per file, loaded on demand
-│   ├── dfa_formalism_and_proofs.md      closure_and_product_construction.md
-│   ├── nfa_and_epsilon_transitions.md   subset_construction.md
-│   ├── regular_expressions.md           pumping_lemma_and_nonregularity.md
-│   ├── context_free_grammars.md         pushdown_automata.md
-│   ├── practice_workflow.md             lecture_context.md
-│   └── rendering_and_artifacts.md
-└── evals/evals.json             trigger and behaviour scenarios
-scripts/
-├── render_automaton.py          validation, SVG, interactive HTML (FA + PDA)
-├── cfg_tools.py                 grammar checks, parse trees, conversions
-├── test_pipeline.py             verification harness
-└── examples/                    lecture machines (*.json) and grammars/ (*.cfg)
-specs/, artifacts/               working files and generated output (git-ignored)
-```
+## The pages
+
+Each page is a single HTML file: an editorial serif layout (Newsreader), math typeset with KaTeX, light and dark themes that follow the system (with a toggle), the state diagram with italic identifiers and real subscripts, a tape-and-trace simulator (keyboard: Enter, ←, →, Space), the formal tuple and δ-table, and state meanings. PDA pages list every reachable configuration and show an accepting computation. Grammar pages show leftmost derivations and parse trees. Fonts and KaTeX load from public CDNs; offline, math falls back to readable plain text.
+
+## Self-test
+
+`python tests/selftest.py` checks every fixture and example: validation (including rejection of bad specs), membership with the Python simulators and with the JavaScript simulator shipped in the page, page generation (no raw TeX in fallbacks), grammar languages against independent recognizers, CFG → PDA and grammar ↔ NFA round trips, ambiguity results from the lecture, and CLI exit codes.
 
 ## License
 

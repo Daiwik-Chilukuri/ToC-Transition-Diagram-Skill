@@ -1,0 +1,19 @@
+{
+  "name": "zeros_then_ones",
+  "type": "pda",
+  "title": "0ⁿ1ⁿ with a stack (Example 1.5.2)",
+  "language": "L = \\{\\, 0^n 1^n : n \\ge 0 \\,\\}",
+  "alphabet": "01",
+  "stack_alphabet": "0$",
+  "acceptance": "final_and_empty",
+  "start": "q1",
+  "accept": ["q1", "q4"],
+  "delta": {
+    "q1": [["ε", "ε", "$", "q2"]],
+    "q2": [["0", "ε", "0", "q2"], ["1", "0", "ε", "q3"]],
+    "q3": [["1", "0", "ε", "q3"], ["ε", "$", "ε", "q4"]]
+  },
+  "notes": {"q1": "start; accepting so ε is accepted", "q2": "pushing one 0 per 0 read (stack 0ᵏ$)",
+            "q3": "popping one 0 per 1 read", "q4": "bottom marker popped: counts matched"},
+  "tests": {"accept": ["", "01", "0011", "000111"], "reject": ["0", "1", "10", "001", "011", "0101"]}
+}

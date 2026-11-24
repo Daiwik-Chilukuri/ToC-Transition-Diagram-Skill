@@ -24,7 +24,7 @@ State what binary + means, parse precedence, distinguish ∅ from ε, and check 
 
 ## Check grammars and PDAs
 
-- Grammar: run `cfg_tools.py check` (undefined or useless variables, cycles), then `compare` against a predicate written from the problem statement, not from the student's grammar. Report the shortest counterexample, the derivation that produces it (or why the intended string has none), and the smallest local repair. Different correct grammars are fine.
+- Grammar: run `toc.py check` (undefined or useless variables, cycles), then `compare` against a predicate written from the problem statement, not from the student's grammar. Report the shortest counterexample, the derivation that produces it (or why the intended string has none), and the smallest local repair. Different correct grammars are fine.
 - Ambiguity claims: a counterexample needs two distinct parse trees for one string; "no ambiguous string up to n" is evidence only.
 - PDA: confirm the acceptance convention first. Put the student's machine in a spec and render it; validation and its test cases expose undeclared stack symbols, unmatched pops, and wrong accept behaviour. For a wrong answer, give an input with its full configuration trace. Remember the lecture requires an empty stack at acceptance.
 

@@ -41,15 +41,15 @@ There is no "is the stack empty?" test. Push a bottom marker $\$$ first; seeing 
 - **Equal counts in any order** ($\#_a=\#_b$): stack holds the surplus symbol; push on same, pop on opposite.
 - **Nonregular ≠ non-CFL**: before building, check whether the language needs two independent unbounded comparisons (e.g. $a^nb^nc^n$); then no PDA exists, and only a proof is appropriate.
 
-## 4. Lecture machines (bundled as fixtures)
+## 4. Lecture machines 
 
 | Example | Language | Fixture |
 |---|---|---|
-| 1.5.2 | $\{0^n1^n:n\ge0\}$; $q_1$ is accepting so ε is accepted | `scripts/examples/pda_0n1n.json` |
-| 1.5.3 | $\{a^ib^jc^k: i=j\text{ or }i=k\}$; push $a$'s, branch | `scripts/examples/pda_aibjck_i_eq_j_or_k.json` |
-| 1.5.5 | $\{ww^R: w\in\{0,1\}^*\}$; guess the middle | `scripts/examples/pda_wwr.json` |
-| 1.5.11 | CFG $S\to0S1\mid\varepsilon$ converted by Theorem 1.5.3 | `scripts/examples/cfg_to_pda_0n1n.json` |
-| 1.5.12 | CFG $S\to aS\mid aA,\ A\to aAb\mid\varepsilon$ converted | `scripts/examples/cfg_to_pda_aibj.json` |
+| 1.5.2 | $\{0^n1^n:n\ge0\}$; $q_1$ is accepting so ε is accepted | `<skill>/examples/pda_0n1n.json` |
+| 1.5.3 | $\{a^ib^jc^k: i=j\text{ or }i=k\}$; push $a$'s, branch | test fixture `pda_aibjck_i_eq_j_or_k` |
+| 1.5.5 | $\{ww^R: w\in\{0,1\}^*\}$; guess the middle | test fixture `pda_wwr` |
+| 1.5.11 | CFG $S\to0S1\mid\varepsilon$ converted by Theorem 1.5.3 | `toc.py cfg-to-pda` on `S -> 0S1 | ε` |
+| 1.5.12 | CFG $S\to aS\mid aA,\ A\to aAb\mid\varepsilon$ converted | `toc.py cfg-to-pda` on the grammar |
 
 Example 1.5.4 ($i=j$ or $j=k$) makes the $b$'s the pivot: one branch pushes $a$'s and matches $b$'s, the other ignores $a$'s, pushes $b$'s and matches $c$'s.
 
@@ -76,13 +76,13 @@ Render both input machines and the combined machine for a binary construction, a
 3. Type 3: $((q,\sigma,\sigma),(q,\varepsilon))$ for each $\sigma\in\Sigma$ — match a terminal on top.
 4. Type 4: $((q,\varepsilon,\$),(r,\varepsilon))$ — accept.
 
-Accepting runs mirror leftmost derivations: the stack holds the unmatched suffix of the current sentential form. `python scripts/cfg_tools.py to-pda --grammar G.cfg --out specs/G_pda.json` builds this machine with test cases labelled from the grammar; render it as usual.
+Accepting runs mirror leftmost derivations: the stack holds the unmatched suffix of the current sentential form. `toc.py cfg-to-pda --grammar G.cfg --out toc-out/G/G_pda.json` builds this machine with test cases labelled from the grammar; render it as usual.
 
 **PDA → CFG** (Theorem 1.5.4): the notes omit the construction. If asked, use Sipser's $A_{pq}$ grammar as an explicitly labelled extension: normalize to one accept state, empty stack on acceptance, and every transition either pushes or pops exactly one symbol; then $A_{pq}\to aA_{rs}b$ for matching push/pop pairs, $A_{pq}\to A_{pr}A_{rq}$, and $A_{pp}\to\varepsilon$.
 
 ## 7. Spec and simulator
 
-Use `"type": "pda"`, a `stack_alphabet`, and per-edge `rules` (see [rendering](rendering_and_artifacts.md)). Multiple rules on one edge render as stacked labels, like the lecture's diagrams. The simulator explores every branch breadth-first, shows all reachable configurations $(q,x,\alpha)$ after each input symbol, and prints one accepting witness trace. Because ε-pushes can grow the stack forever, the search keeps stacks within a bound (default $16+2|w|$) and reports when the bound cut the search; a rejection under a cut is only a rejection within the bound — then reason about the machine directly.
+Use `"type": "pda"`, a `stack_alphabet`, and `delta` rows `[read, pop, push, target]` (see [tools](tools.md)). Several rules between the same two states render as stacked labels, like the lecture's diagrams. The simulator explores every branch breadth-first, shows all reachable configurations $(q,x,\alpha)$ after each input symbol, and prints one accepting witness trace. Because ε-pushes can grow the stack forever, the search keeps stacks within a bound (default $16+2|w|$) and reports when the bound cut the search; a rejection under a cut is only a rejection within the bound — then reason about the machine directly.
 
 ## 8. Solution format for a PDA construction
 

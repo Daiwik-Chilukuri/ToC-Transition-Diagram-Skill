@@ -31,11 +31,7 @@ State naming rules:
 - Structural / Positional constraints: `$OP$` (odd position), `$EP$` (even position), `$R$` (rejection sink)
 
 ### Part 2: Visual DFA Diagram & Interactive Tester
-Generate and link the standalone interactive HTML artifact using `scripts/render_automaton.py`:
-- Specification path: `specs/<machine_name>.json`
-- Render command: `python scripts/render_automaton.py --spec specs/<machine_name>.json --out artifacts/<machine_name>.html`
-- Response link: `[Interactive DFA Simulator](artifacts/<machine_name>.html)`
-- Brief user guidance on step-by-step playback, active state glow, and test string verification.
+Write the spec to `toc-out/<problem>/<problem>.json` and run `python <skill>/scripts/toc.py render` on it (see [tools](tools.md)). Link the generated HTML and tell the user how to step through a word. The same command prints Parts 3–5 (tuple, table, traces) ready to paste.
 
 ### Part 3: Formal Mathematical Quintuple
 State the formal 5-tuple $M = (Q, \Sigma, \delta, s, F)$ with explicit sets:

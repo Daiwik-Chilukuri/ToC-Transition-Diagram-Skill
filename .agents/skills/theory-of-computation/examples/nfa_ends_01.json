@@ -1,0 +1,15 @@
+{
+  "name": "ends_01",
+  "type": "nfa",
+  "title": "Strings ending in 01",
+  "language": "L = \\{\\, w \\in \\{0,1\\}^* : w \\text{ ends in } 01 \\,\\}",
+  "alphabet": "01",
+  "start": "q0",
+  "accept": ["q2"],
+  "delta": {
+    "q0": {"0": ["q0", "q1"], "1": "q0"},
+    "q1": {"1": "q2"}
+  },
+  "notes": {"q0": "anything read (guess: the final 01 has not started)", "q1": "just read the 0 of the final 01", "q2": "read the final 01"},
+  "tests": {"accept": ["01", "001", "1101"], "reject": ["", "0", "10", "011", "0110"]}
+}

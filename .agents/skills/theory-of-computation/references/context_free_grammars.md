@@ -1,6 +1,6 @@
 # Context-free grammars, parse trees, ambiguity, and regular grammars
 
-Contents: 1 Definitions · 2 Designing grammars · 3 Correctness proofs · 4 Parse trees and leftmost derivations · 5 Ambiguity · 6 Regular grammars ↔ NFAs · 7 Closure facts · 8 Checking with `cfg_tools.py` · 9 Solution format
+Contents: 1 Definitions · 2 Designing grammars · 3 Correctness proofs · 4 Parse trees and leftmost derivations · 5 Ambiguity · 6 Regular grammars ↔ NFAs · 7 Closure facts · 8 Checking with `toc.py` · 9 Solution format
 
 ## 1. Definitions (Definitions 1.1.1–1.1.5)
 
@@ -24,7 +24,7 @@ Decompose the target with closure (Theorem 1.3.1), design small pieces, then com
 | $\mathcal L(G_1)^*$ | $S\to\varepsilon\mid SS_1$ |
 | $\mathcal L(G_1)^R$ | reverse every right-hand side |
 
-Reusable patterns (each checked with `cfg_tools.py compare` up to length 9):
+Reusable patterns (each checked with `toc.py compare` up to length 9):
 
 | Language over $\{a,b\}$ unless stated | Grammar | Idea |
 |---|---|---|
@@ -45,7 +45,7 @@ Use closure facts when only membership in the CFL class is asked: e.g. Example 1
 
 ## 3. Correctness proofs
 
-Prove $\mathcal L(G)=L$ in both directions; tests from `cfg_tools.py` are sanity checks only.
+Prove $\mathcal L(G)=L$ in both directions; tests from `toc.py` are sanity checks only.
 
 - **Soundness** ($\mathcal L(G)\subseteq L$): induction on derivation length or structural induction on parse trees. Give each variable an invariant, e.g. "$T\Rightarrow^*w$ iff $w=a^kb^k$"; show every rule preserves the invariants.
 - **Completeness** ($L\subseteq\mathcal L(G)$): strong induction on $|w|$; decompose $w\in L$ exactly as the rules do (outermost pair, first return to balance, first mismatch, and so on).
@@ -54,7 +54,7 @@ Prove $\mathcal L(G)=L$ in both directions; tests from `cfg_tools.py` are sanity
 
 A parse tree has root $S$, internal nodes labelled by variables whose children spell a right-hand side, and leaves labelled by terminals or ε. Its **yield** is the left-to-right leaf string with ε removed. Different derivations can share one tree; a **leftmost derivation** rewrites the leftmost variable each step and corresponds one-to-one with parse trees. Restricting to leftmost derivations does not change the language (Exercise 1.4.1): every parse tree yields a leftmost derivation.
 
-Render trees with `cfg_tools.py derive --out` (variables white italic, terminals blue, ε grey), matching the lecture's figures.
+Render trees with `toc.py derive --out` (italic variables, monospace terminals, grey ε), matching the lecture's figures.
 
 ## 5. Ambiguity (Definitions 1.4.1–1.4.2)
 
@@ -76,7 +76,7 @@ To show ambiguity, exhibit one string and two distinct leftmost derivations or t
 - Example (p. 7): $S\to aS\mid A,\ A\to bA\mid\varepsilon$ gives $S\xrightarrow{a}S$, $S\xrightarrow{\varepsilon}A$, $A\xrightarrow{b}A$, $A\xrightarrow{\varepsilon}f$.
 - A rule $A\to abB$ is not in lecture form: split it as $A\to aA',\ A'\to bB$ before converting.
 
-Commands: `cfg_tools.py from-nfa --spec M.json`, `cfg_tools.py to-nfa --grammar G.cfg --out N.json`.
+Commands: `toc.py fa-to-cfg M.json`, `toc.py cfg-to-nfa --grammar G.cfg --out N.json`.
 
 ## 7. Closure facts
 
@@ -84,16 +84,16 @@ Commands: `cfg_tools.py from-nfa --spec M.json`, `cfg_tools.py to-nfa --grammar 
 - CFLs are **not** closed under intersection or complement: $\{a^nb^nc^m\}\cap\{a^mb^nc^n\}=\{a^nb^nc^n\}$, which is not context-free (the notes defer the proof). Do not "prove" a language context-free by intersecting two CFLs.
 - Every regular language is context-free (regular grammars are CFGs). Use $L_1\cap\overline{L_2}$ with $L_2$ regular for constraints like "equal $a$'s and $b$'s and avoids substring $abaa$" (Example 1.5.7).
 
-## 8. Checking with `cfg_tools.py`
+## 8. Checking with `toc.py`
 
 Grammar text format: `S -> 0S1 | ε` per line; first left side is the start variable; uppercase letters are variables; multi-character variable names (`S1`) are matched before single characters. JSON grammars may add `test_cases`.
 
 ```bash
-python scripts/cfg_tools.py check --grammar G.cfg --max-len 5        # validate, classify, list strings, run test_cases
-python scripts/cfg_tools.py compare --grammar G.cfg --predicate "w.count('a') == w.count('b')" --max-len 8
-python scripts/cfg_tools.py derive --grammar G.cfg --input aabb --trees 2 --out artifacts/G_tree.html
-python scripts/cfg_tools.py ambiguity --grammar G.cfg --max-len 7 --out artifacts/G_ambiguity.html
-python scripts/cfg_tools.py to-pda --grammar G.cfg --out specs/G_pda.json   # then render it
+python <skill>/scripts/toc.py check     --grammar G.cfg            # validate, classify, list short strings
+python <skill>/scripts/toc.py compare   --grammar G.cfg --predicate "w.count('a') == w.count('b')" --max-len 8
+python <skill>/scripts/toc.py derive    --grammar G.cfg --input aabb --trees 2 --out toc-out/G/tree.html
+python <skill>/scripts/toc.py ambiguity --grammar G.cfg --max-len 7 --out toc-out/G/ambiguity.html
+python <skill>/scripts/toc.py cfg-to-pda --grammar G.cfg --out toc-out/G/G_pda.json   # then render it
 ```
 
 `check` warns about unproductive or unreachable variables and derivation cycles $A\Rightarrow^+A$. `compare` exits 1 with the shortest counterexamples when the languages differ; write the predicate from the problem statement, independently of the grammar.
