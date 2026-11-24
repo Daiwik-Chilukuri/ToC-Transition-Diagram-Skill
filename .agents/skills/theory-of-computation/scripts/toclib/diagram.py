@@ -81,10 +81,28 @@ def render(m):
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     edges = m.edges()
     n_lines = max([len(lines) for _, _, lines in edges] + [1])
-    has_loop = any(a == b for a, b, _ in edges)
-    pad_y = R + (58 + LINE * n_lines if has_loop else 34 + LINE * n_lines)
-    pad_x = R + 24 + (40 if any(a == b for a, b, _ in edges) and n_lines > 1 else 0)
+    pad_y = R + 34 + LINE * n_lines
+    pad_x = R + 24
     minx, maxx, miny, maxy = min(xs) - pad_x - 34, max(xs) + pad_x, min(ys) - pad_y, max(ys) + pad_y
+    # make room for every self-loop and its label on the side it is drawn
+    cy0 = (min(ys) + max(ys)) / 2
+    for a, b, lines in edges:
+        if a != b or a not in m.pos:
+            continue
+        x, y = m.pos[a]
+        side = m.edge_style.get((a, a), {}).get("loop") or ("top" if y <= cy0 else "bottom")
+        text_w = 8.6 * max(len(line) for line in lines)
+        reach = R + 50 + LINE * len(lines) + 8
+        if side == "top":
+            miny = min(miny, y - reach)
+        elif side == "bottom":
+            maxy = max(maxy, y + reach)
+        elif side == "left":
+            minx = min(minx, x - R - 50 - text_w - 10)
+        else:
+            maxx = max(maxx, x + R + 50 + text_w + 10)
+        if side in ("top", "bottom"):
+            minx, maxx = min(minx, x - text_w / 2 - 10), max(maxx, x + text_w / 2 + 10)
     if m.size:
         maxx, maxy = max(maxx, minx + m.size[0]), max(maxy, miny + m.size[1])
     w, h = maxx - minx, maxy - miny
