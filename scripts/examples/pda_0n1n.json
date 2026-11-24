@@ -1,0 +1,1129 @@
+{
+  "name": "pda_0n1n",
+  "type": "pda",
+  "acceptance": "final_and_empty",
+  "title": "PDA for {0ⁿ1ⁿ : n ≥ 0} (Example 1.5.2)",
+  "subtitle": "Push $ as a bottom marker, push each 0, pop one 0 per 1, pop $ to accept",
+  "alphabet": [
+    "0",
+    "1"
+  ],
+  "stack_alphabet": [
+    "0",
+    "$"
+  ],
+  "sample_input": "0011",
+  "width": 640,
+  "height": 400,
+  "states": [
+    {
+      "id": "q1",
+      "label": "q1",
+      "x": 150,
+      "y": 110,
+      "is_start": true,
+      "is_accept": true
+    },
+    {
+      "id": "q2",
+      "label": "q2",
+      "x": 420,
+      "y": 110
+    },
+    {
+      "id": "q3",
+      "label": "q3",
+      "x": 420,
+      "y": 300
+    },
+    {
+      "id": "q4",
+      "label": "q4",
+      "x": 150,
+      "y": 300,
+      "is_accept": true
+    }
+  ],
+  "transitions": [
+    {
+      "from": "q1",
+      "to": "q2",
+      "rules": [
+        {
+          "read": "ε",
+          "pop": "ε",
+          "push": "$"
+        }
+      ]
+    },
+    {
+      "from": "q2",
+      "to": "q2",
+      "loop": "right",
+      "rules": [
+        {
+          "read": "0",
+          "pop": "ε",
+          "push": "0"
+        }
+      ]
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "rules": [
+        {
+          "read": "1",
+          "pop": "0",
+          "push": "ε"
+        }
+      ],
+      "label_offset": -16
+    },
+    {
+      "from": "q3",
+      "to": "q3",
+      "loop": "right",
+      "rules": [
+        {
+          "read": "1",
+          "pop": "0",
+          "push": "ε"
+        }
+      ]
+    },
+    {
+      "from": "q3",
+      "to": "q4",
+      "rules": [
+        {
+          "read": "ε",
+          "pop": "$",
+          "push": "ε"
+        }
+      ]
+    }
+  ],
+  "test_cases": [
+    {
+      "input": "",
+      "expected": true
+    },
+    {
+      "input": "0",
+      "expected": false
+    },
+    {
+      "input": "1",
+      "expected": false
+    },
+    {
+      "input": "00",
+      "expected": false
+    },
+    {
+      "input": "01",
+      "expected": true
+    },
+    {
+      "input": "10",
+      "expected": false
+    },
+    {
+      "input": "11",
+      "expected": false
+    },
+    {
+      "input": "000",
+      "expected": false
+    },
+    {
+      "input": "001",
+      "expected": false
+    },
+    {
+      "input": "010",
+      "expected": false
+    },
+    {
+      "input": "011",
+      "expected": false
+    },
+    {
+      "input": "100",
+      "expected": false
+    },
+    {
+      "input": "101",
+      "expected": false
+    },
+    {
+      "input": "110",
+      "expected": false
+    },
+    {
+      "input": "111",
+      "expected": false
+    },
+    {
+      "input": "0000",
+      "expected": false
+    },
+    {
+      "input": "0001",
+      "expected": false
+    },
+    {
+      "input": "0010",
+      "expected": false
+    },
+    {
+      "input": "0011",
+      "expected": true
+    },
+    {
+      "input": "0100",
+      "expected": false
+    },
+    {
+      "input": "0101",
+      "expected": false
+    },
+    {
+      "input": "0110",
+      "expected": false
+    },
+    {
+      "input": "0111",
+      "expected": false
+    },
+    {
+      "input": "1000",
+      "expected": false
+    },
+    {
+      "input": "1001",
+      "expected": false
+    },
+    {
+      "input": "1010",
+      "expected": false
+    },
+    {
+      "input": "1011",
+      "expected": false
+    },
+    {
+      "input": "1100",
+      "expected": false
+    },
+    {
+      "input": "1101",
+      "expected": false
+    },
+    {
+      "input": "1110",
+      "expected": false
+    },
+    {
+      "input": "1111",
+      "expected": false
+    },
+    {
+      "input": "00000",
+      "expected": false
+    },
+    {
+      "input": "00001",
+      "expected": false
+    },
+    {
+      "input": "00010",
+      "expected": false
+    },
+    {
+      "input": "00011",
+      "expected": false
+    },
+    {
+      "input": "00100",
+      "expected": false
+    },
+    {
+      "input": "00101",
+      "expected": false
+    },
+    {
+      "input": "00110",
+      "expected": false
+    },
+    {
+      "input": "00111",
+      "expected": false
+    },
+    {
+      "input": "01000",
+      "expected": false
+    },
+    {
+      "input": "01001",
+      "expected": false
+    },
+    {
+      "input": "01010",
+      "expected": false
+    },
+    {
+      "input": "01011",
+      "expected": false
+    },
+    {
+      "input": "01100",
+      "expected": false
+    },
+    {
+      "input": "01101",
+      "expected": false
+    },
+    {
+      "input": "01110",
+      "expected": false
+    },
+    {
+      "input": "01111",
+      "expected": false
+    },
+    {
+      "input": "10000",
+      "expected": false
+    },
+    {
+      "input": "10001",
+      "expected": false
+    },
+    {
+      "input": "10010",
+      "expected": false
+    },
+    {
+      "input": "10011",
+      "expected": false
+    },
+    {
+      "input": "10100",
+      "expected": false
+    },
+    {
+      "input": "10101",
+      "expected": false
+    },
+    {
+      "input": "10110",
+      "expected": false
+    },
+    {
+      "input": "10111",
+      "expected": false
+    },
+    {
+      "input": "11000",
+      "expected": false
+    },
+    {
+      "input": "11001",
+      "expected": false
+    },
+    {
+      "input": "11010",
+      "expected": false
+    },
+    {
+      "input": "11011",
+      "expected": false
+    },
+    {
+      "input": "11100",
+      "expected": false
+    },
+    {
+      "input": "11101",
+      "expected": false
+    },
+    {
+      "input": "11110",
+      "expected": false
+    },
+    {
+      "input": "11111",
+      "expected": false
+    },
+    {
+      "input": "000000",
+      "expected": false
+    },
+    {
+      "input": "000001",
+      "expected": false
+    },
+    {
+      "input": "000010",
+      "expected": false
+    },
+    {
+      "input": "000011",
+      "expected": false
+    },
+    {
+      "input": "000100",
+      "expected": false
+    },
+    {
+      "input": "000101",
+      "expected": false
+    },
+    {
+      "input": "000110",
+      "expected": false
+    },
+    {
+      "input": "000111",
+      "expected": true
+    },
+    {
+      "input": "001000",
+      "expected": false
+    },
+    {
+      "input": "001001",
+      "expected": false
+    },
+    {
+      "input": "001010",
+      "expected": false
+    },
+    {
+      "input": "001011",
+      "expected": false
+    },
+    {
+      "input": "001100",
+      "expected": false
+    },
+    {
+      "input": "001101",
+      "expected": false
+    },
+    {
+      "input": "001110",
+      "expected": false
+    },
+    {
+      "input": "001111",
+      "expected": false
+    },
+    {
+      "input": "010000",
+      "expected": false
+    },
+    {
+      "input": "010001",
+      "expected": false
+    },
+    {
+      "input": "010010",
+      "expected": false
+    },
+    {
+      "input": "010011",
+      "expected": false
+    },
+    {
+      "input": "010100",
+      "expected": false
+    },
+    {
+      "input": "010101",
+      "expected": false
+    },
+    {
+      "input": "010110",
+      "expected": false
+    },
+    {
+      "input": "010111",
+      "expected": false
+    },
+    {
+      "input": "011000",
+      "expected": false
+    },
+    {
+      "input": "011001",
+      "expected": false
+    },
+    {
+      "input": "011010",
+      "expected": false
+    },
+    {
+      "input": "011011",
+      "expected": false
+    },
+    {
+      "input": "011100",
+      "expected": false
+    },
+    {
+      "input": "011101",
+      "expected": false
+    },
+    {
+      "input": "011110",
+      "expected": false
+    },
+    {
+      "input": "011111",
+      "expected": false
+    },
+    {
+      "input": "100000",
+      "expected": false
+    },
+    {
+      "input": "100001",
+      "expected": false
+    },
+    {
+      "input": "100010",
+      "expected": false
+    },
+    {
+      "input": "100011",
+      "expected": false
+    },
+    {
+      "input": "100100",
+      "expected": false
+    },
+    {
+      "input": "100101",
+      "expected": false
+    },
+    {
+      "input": "100110",
+      "expected": false
+    },
+    {
+      "input": "100111",
+      "expected": false
+    },
+    {
+      "input": "101000",
+      "expected": false
+    },
+    {
+      "input": "101001",
+      "expected": false
+    },
+    {
+      "input": "101010",
+      "expected": false
+    },
+    {
+      "input": "101011",
+      "expected": false
+    },
+    {
+      "input": "101100",
+      "expected": false
+    },
+    {
+      "input": "101101",
+      "expected": false
+    },
+    {
+      "input": "101110",
+      "expected": false
+    },
+    {
+      "input": "101111",
+      "expected": false
+    },
+    {
+      "input": "110000",
+      "expected": false
+    },
+    {
+      "input": "110001",
+      "expected": false
+    },
+    {
+      "input": "110010",
+      "expected": false
+    },
+    {
+      "input": "110011",
+      "expected": false
+    },
+    {
+      "input": "110100",
+      "expected": false
+    },
+    {
+      "input": "110101",
+      "expected": false
+    },
+    {
+      "input": "110110",
+      "expected": false
+    },
+    {
+      "input": "110111",
+      "expected": false
+    },
+    {
+      "input": "111000",
+      "expected": false
+    },
+    {
+      "input": "111001",
+      "expected": false
+    },
+    {
+      "input": "111010",
+      "expected": false
+    },
+    {
+      "input": "111011",
+      "expected": false
+    },
+    {
+      "input": "111100",
+      "expected": false
+    },
+    {
+      "input": "111101",
+      "expected": false
+    },
+    {
+      "input": "111110",
+      "expected": false
+    },
+    {
+      "input": "111111",
+      "expected": false
+    },
+    {
+      "input": "0000000",
+      "expected": false
+    },
+    {
+      "input": "0000001",
+      "expected": false
+    },
+    {
+      "input": "0000010",
+      "expected": false
+    },
+    {
+      "input": "0000011",
+      "expected": false
+    },
+    {
+      "input": "0000100",
+      "expected": false
+    },
+    {
+      "input": "0000101",
+      "expected": false
+    },
+    {
+      "input": "0000110",
+      "expected": false
+    },
+    {
+      "input": "0000111",
+      "expected": false
+    },
+    {
+      "input": "0001000",
+      "expected": false
+    },
+    {
+      "input": "0001001",
+      "expected": false
+    },
+    {
+      "input": "0001010",
+      "expected": false
+    },
+    {
+      "input": "0001011",
+      "expected": false
+    },
+    {
+      "input": "0001100",
+      "expected": false
+    },
+    {
+      "input": "0001101",
+      "expected": false
+    },
+    {
+      "input": "0001110",
+      "expected": false
+    },
+    {
+      "input": "0001111",
+      "expected": false
+    },
+    {
+      "input": "0010000",
+      "expected": false
+    },
+    {
+      "input": "0010001",
+      "expected": false
+    },
+    {
+      "input": "0010010",
+      "expected": false
+    },
+    {
+      "input": "0010011",
+      "expected": false
+    },
+    {
+      "input": "0010100",
+      "expected": false
+    },
+    {
+      "input": "0010101",
+      "expected": false
+    },
+    {
+      "input": "0010110",
+      "expected": false
+    },
+    {
+      "input": "0010111",
+      "expected": false
+    },
+    {
+      "input": "0011000",
+      "expected": false
+    },
+    {
+      "input": "0011001",
+      "expected": false
+    },
+    {
+      "input": "0011010",
+      "expected": false
+    },
+    {
+      "input": "0011011",
+      "expected": false
+    },
+    {
+      "input": "0011100",
+      "expected": false
+    },
+    {
+      "input": "0011101",
+      "expected": false
+    },
+    {
+      "input": "0011110",
+      "expected": false
+    },
+    {
+      "input": "0011111",
+      "expected": false
+    },
+    {
+      "input": "0100000",
+      "expected": false
+    },
+    {
+      "input": "0100001",
+      "expected": false
+    },
+    {
+      "input": "0100010",
+      "expected": false
+    },
+    {
+      "input": "0100011",
+      "expected": false
+    },
+    {
+      "input": "0100100",
+      "expected": false
+    },
+    {
+      "input": "0100101",
+      "expected": false
+    },
+    {
+      "input": "0100110",
+      "expected": false
+    },
+    {
+      "input": "0100111",
+      "expected": false
+    },
+    {
+      "input": "0101000",
+      "expected": false
+    },
+    {
+      "input": "0101001",
+      "expected": false
+    },
+    {
+      "input": "0101010",
+      "expected": false
+    },
+    {
+      "input": "0101011",
+      "expected": false
+    },
+    {
+      "input": "0101100",
+      "expected": false
+    },
+    {
+      "input": "0101101",
+      "expected": false
+    },
+    {
+      "input": "0101110",
+      "expected": false
+    },
+    {
+      "input": "0101111",
+      "expected": false
+    },
+    {
+      "input": "0110000",
+      "expected": false
+    },
+    {
+      "input": "0110001",
+      "expected": false
+    },
+    {
+      "input": "0110010",
+      "expected": false
+    },
+    {
+      "input": "0110011",
+      "expected": false
+    },
+    {
+      "input": "0110100",
+      "expected": false
+    },
+    {
+      "input": "0110101",
+      "expected": false
+    },
+    {
+      "input": "0110110",
+      "expected": false
+    },
+    {
+      "input": "0110111",
+      "expected": false
+    },
+    {
+      "input": "0111000",
+      "expected": false
+    },
+    {
+      "input": "0111001",
+      "expected": false
+    },
+    {
+      "input": "0111010",
+      "expected": false
+    },
+    {
+      "input": "0111011",
+      "expected": false
+    },
+    {
+      "input": "0111100",
+      "expected": false
+    },
+    {
+      "input": "0111101",
+      "expected": false
+    },
+    {
+      "input": "0111110",
+      "expected": false
+    },
+    {
+      "input": "0111111",
+      "expected": false
+    },
+    {
+      "input": "1000000",
+      "expected": false
+    },
+    {
+      "input": "1000001",
+      "expected": false
+    },
+    {
+      "input": "1000010",
+      "expected": false
+    },
+    {
+      "input": "1000011",
+      "expected": false
+    },
+    {
+      "input": "1000100",
+      "expected": false
+    },
+    {
+      "input": "1000101",
+      "expected": false
+    },
+    {
+      "input": "1000110",
+      "expected": false
+    },
+    {
+      "input": "1000111",
+      "expected": false
+    },
+    {
+      "input": "1001000",
+      "expected": false
+    },
+    {
+      "input": "1001001",
+      "expected": false
+    },
+    {
+      "input": "1001010",
+      "expected": false
+    },
+    {
+      "input": "1001011",
+      "expected": false
+    },
+    {
+      "input": "1001100",
+      "expected": false
+    },
+    {
+      "input": "1001101",
+      "expected": false
+    },
+    {
+      "input": "1001110",
+      "expected": false
+    },
+    {
+      "input": "1001111",
+      "expected": false
+    },
+    {
+      "input": "1010000",
+      "expected": false
+    },
+    {
+      "input": "1010001",
+      "expected": false
+    },
+    {
+      "input": "1010010",
+      "expected": false
+    },
+    {
+      "input": "1010011",
+      "expected": false
+    },
+    {
+      "input": "1010100",
+      "expected": false
+    },
+    {
+      "input": "1010101",
+      "expected": false
+    },
+    {
+      "input": "1010110",
+      "expected": false
+    },
+    {
+      "input": "1010111",
+      "expected": false
+    },
+    {
+      "input": "1011000",
+      "expected": false
+    },
+    {
+      "input": "1011001",
+      "expected": false
+    },
+    {
+      "input": "1011010",
+      "expected": false
+    },
+    {
+      "input": "1011011",
+      "expected": false
+    },
+    {
+      "input": "1011100",
+      "expected": false
+    },
+    {
+      "input": "1011101",
+      "expected": false
+    },
+    {
+      "input": "1011110",
+      "expected": false
+    },
+    {
+      "input": "1011111",
+      "expected": false
+    },
+    {
+      "input": "1100000",
+      "expected": false
+    },
+    {
+      "input": "1100001",
+      "expected": false
+    },
+    {
+      "input": "1100010",
+      "expected": false
+    },
+    {
+      "input": "1100011",
+      "expected": false
+    },
+    {
+      "input": "1100100",
+      "expected": false
+    },
+    {
+      "input": "1100101",
+      "expected": false
+    },
+    {
+      "input": "1100110",
+      "expected": false
+    },
+    {
+      "input": "1100111",
+      "expected": false
+    },
+    {
+      "input": "1101000",
+      "expected": false
+    },
+    {
+      "input": "1101001",
+      "expected": false
+    },
+    {
+      "input": "1101010",
+      "expected": false
+    },
+    {
+      "input": "1101011",
+      "expected": false
+    },
+    {
+      "input": "1101100",
+      "expected": false
+    },
+    {
+      "input": "1101101",
+      "expected": false
+    },
+    {
+      "input": "1101110",
+      "expected": false
+    },
+    {
+      "input": "1101111",
+      "expected": false
+    },
+    {
+      "input": "1110000",
+      "expected": false
+    },
+    {
+      "input": "1110001",
+      "expected": false
+    },
+    {
+      "input": "1110010",
+      "expected": false
+    },
+    {
+      "input": "1110011",
+      "expected": false
+    },
+    {
+      "input": "1110100",
+      "expected": false
+    },
+    {
+      "input": "1110101",
+      "expected": false
+    },
+    {
+      "input": "1110110",
+      "expected": false
+    },
+    {
+      "input": "1110111",
+      "expected": false
+    },
+    {
+      "input": "1111000",
+      "expected": false
+    },
+    {
+      "input": "1111001",
+      "expected": false
+    },
+    {
+      "input": "1111010",
+      "expected": false
+    },
+    {
+      "input": "1111011",
+      "expected": false
+    },
+    {
+      "input": "1111100",
+      "expected": false
+    },
+    {
+      "input": "1111101",
+      "expected": false
+    },
+    {
+      "input": "1111110",
+      "expected": false
+    },
+    {
+      "input": "1111111",
+      "expected": false
+    }
+  ]
+}

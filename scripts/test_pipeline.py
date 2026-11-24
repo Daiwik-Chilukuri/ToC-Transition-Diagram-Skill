@@ -1,619 +1,388 @@
 #!/usr/bin/env python3
 """
-test_pipeline.py
-Automated end-to-end verification harness for automata-pipeline.
-Validates:
-  Stage 1: JSON Schema & Mathematical Integrity Validation across all specs
-  Stage 2: Batch HTML & SVG Compilation via render_automaton.py
-  Stage 3: Simulator Logic Verification across all test_cases (DFA and NFA/ε-NFA)
-  Stage 4: CLI Interface Verification of render_automaton.py
-  Stage 5: Clean Tabular Reporting & Exit Code
+test_pipeline.py — verification harness for the automata-pipeline skill.
 
-Zero third-party dependencies (Python 3 stdlib only).
+  Stage 1  spec validation (DFA totality/determinism, PDA rules, test inputs)
+  Stage 2  HTML + SVG compilation through the CLI
+  Stage 3  test_cases against the Python reference simulators
+  Stage 4  the same test_cases against the JavaScript simulator shipped in the
+           HTML (run in Node; skipped when Node is not installed)
+  Stage 5  grammars: validation, CFG→PDA and regular grammar↔NFA round trips,
+           and language checks for the bundled lecture grammars
+  Stage 6  CLI behaviour (help, bad input, validation failures, layouts)
+
+Usage: python scripts/test_pipeline.py [--verbose] [--stage N] [--specs-dir DIR]
+Exit code 0 only when every check passes. Python standard library only.
 """
 
 import argparse
 import io
 import json
-import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-# Safe Unicode output on Windows terminals
 if sys.platform == "win32":
-    try:
-        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
-        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
-# ANSI Color formatting
-USE_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
-
-def color(text: str, code: str) -> str:
-    if not USE_COLOR:
-        return text
-    return f"\033[{code}m{text}\033[0m"
-
-def green(text: str) -> str: return color(text, "92")
-def red(text: str) -> str: return color(text, "91")
-def yellow(text: str) -> str: return color(text, "93")
-def cyan(text: str) -> str: return color(text, "96")
-def bold(text: str) -> str: return color(text, "1")
-
-# Ensure scripts directory is importable
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = REPO_ROOT / "scripts"
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
+SCRIPTS = REPO_ROOT / "scripts"
+EXAMPLES = SCRIPTS / "examples"
+GRAMMARS = EXAMPLES / "grammars"
+sys.path.insert(0, str(SCRIPTS))
 
-try:
-    from render_automaton import (
-        build_simulation_data,
-        compile_automaton,
-        parse_and_normalize_symbols,
-        auto_layout,
-    )
-except ImportError as err:
-    print(f"Error importing render_automaton: {err}", file=sys.stderr)
-    sys.exit(1)
+from render_automaton import (  # noqa: E402
+    PDA_TYPES, build_simulation_data, compile_automaton, auto_layout, simulate, simulate_pda, validate_spec,
+)
+import cfg_tools  # noqa: E402
+
+# Language definitions for the bundled lecture grammars (checked up to MAX_LEN).
+GRAMMAR_LANGUAGES = {
+    "anbn": lambda w: re.fullmatch(r"0*1*", w) and w.count("0") == w.count("1"),
+    "balanced_parens": lambda w: _balanced(w),
+    "expr_unambiguous": lambda w: _expr(w),
+    "expr_ambiguous": lambda w: _expr(w),
+    "palindromes": lambda w: w == w[::-1],
+    "aibj_i_gt_j": lambda w: re.fullmatch(r"a*b*", w) and w.count("a") > w.count("b"),
+    "ambmcn_concat": lambda w: (m := re.fullmatch(r"(a*)(b*)c*", w)) and len(m.group(1)) == len(m.group(2)),
+    "right_regular_aibj": lambda w: re.fullmatch(r"a*b*", w),
+}
+UNAMBIGUOUS = {"anbn", "expr_unambiguous", "palindromes", "aibj_i_gt_j", "ambmcn_concat", "right_regular_aibj"}
+AMBIGUOUS = {"expr_ambiguous", "balanced_parens"}
+MAX_LEN = 6
 
 
-class StageResult:
-    def __init__(self, name: str):
-        self.name = name
-        self.passed = 0
-        self.failed = 0
-        self.skipped = 0
-        self.duration = 0.0
-        self.errors = []
+def _balanced(w):
+    depth = 0
+    for ch in w:
+        depth += 1 if ch == "(" else -1
+        if depth < 0:
+            return False
+    return depth == 0
 
-    def record_pass(self):
-        self.passed += 1
 
-    def record_fail(self, error_msg: str):
-        self.failed += 1
-        self.errors.append(error_msg)
+def _expr(w):
+    """Recursive-descent recognizer for E → E+T | T, T → T*F | F, F → (E) | a."""
+    pos = 0
 
-    def record_skip(self):
+    def factor():
+        nonlocal pos
+        if pos < len(w) and w[pos] == "a":
+            pos += 1
+            return True
+        if pos < len(w) and w[pos] == "(":
+            pos += 1
+            if expr() and pos < len(w) and w[pos] == ")":
+                pos += 1
+                return True
+        return False
+
+    def chain(item, op):
+        nonlocal pos
+        if not item():
+            return False
+        while pos < len(w) and w[pos] == op:
+            pos += 1
+            if not item():
+                return False
+        return True
+
+    def term():
+        return chain(factor, "*")
+
+    def expr():
+        return chain(term, "+")
+
+    return expr() and pos == len(w)
+
+
+class Stage:
+    def __init__(self, name):
+        self.name, self.passed, self.failed, self.skipped, self.errors = name, 0, 0, 0, []
+        self.t0 = time.time()
+        print(f"\n{name}")
+
+    def check(self, ok, label, detail="", verbose=False):
+        if ok:
+            self.passed += 1
+            if verbose:
+                print(f"  ✓ {label}")
+        else:
+            self.failed += 1
+            self.errors.append(f"{label}: {detail}")
+            print(f"  ✗ {label}: {detail}")
+
+    def skip(self, label):
         self.skipped += 1
+        print(f"  - skipped: {label}")
+
+    def done(self):
+        self.duration = time.time() - self.t0
+        print(f"  {self.passed} passed, {self.failed} failed, {self.skipped} skipped ({self.duration:.2f}s)")
+        return self
 
 
-# -----------------------------------------------------------------------------
-# Stage 1: JSON Schema & Mathematical Integrity Validation
-# -----------------------------------------------------------------------------
-def validate_spec_integrity(spec_path: Path) -> list[str]:
-    """Validates the formal mathematical quintuple and schema of a spec."""
-    errors = []
+def rel(p):
     try:
-        with open(spec_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except Exception as e:
-        return [f"JSON parse error: {e}"]
+        return str(Path(p).relative_to(REPO_ROOT))
+    except ValueError:
+        return str(p)
 
-    if not isinstance(data, dict):
-        return ["Root element must be a JSON object"]
 
-    # States validation (Q)
-    states = data.get("states")
-    if not isinstance(states, list) or len(states) == 0:
-        errors.append("Missing or empty 'states' list")
-        return errors
+def load(p):
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
 
-    state_ids = set()
-    start_count = 0
-    for idx, s in enumerate(states):
-        if not isinstance(s, dict):
-            errors.append(f"State at index {idx} is not an object")
+
+# -----------------------------------------------------------------------------
+def stage_validation(specs, verbose):
+    st = Stage("Stage 1: spec validation")
+    for p in specs:
+        try:
+            errs = validate_spec(load(p))
+        except json.JSONDecodeError as e:
+            errs = [f"JSON error: {e}"]
+        st.check(not errs, rel(p), "; ".join(errs[:4]), verbose)
+
+    bad_dfa = {"type": "dfa", "alphabet": ["0", "1"],
+               "states": [{"id": "a", "is_start": True}, {"id": "b"}],
+               "transitions": [{"from": "a", "to": "b", "symbols": ["0"]}, {"from": "a", "to": "a", "symbols": ["0"]}]}
+    errs = validate_spec(bad_dfa)
+    st.check(any("not total" in e for e in errs) and any("not deterministic" in e for e in errs),
+             "partial, nondeterministic DFA is rejected", str(errs), verbose)
+    st.check(any("not an alphabet symbol" in e for e in validate_spec({**bad_dfa, "alphabet": ["0", "ε"]})),
+             "ε in alphabet is rejected", "", verbose)
+    return st.done()
+
+
+def stage_compile(specs, verbose):
+    st = Stage("Stage 2: HTML + SVG compilation (CLI)")
+    with tempfile.TemporaryDirectory() as tmp:
+        for p in specs:
+            html_p, svg_p = Path(tmp) / f"{p.stem}.html", Path(tmp) / f"{p.stem}.svg"
+            proc = subprocess.run([sys.executable, str(SCRIPTS / "render_automaton.py"), "--spec", str(p),
+                                   "--out", str(html_p), "--svg", str(svg_p)], capture_output=True, text=True)
+            problems = [] if proc.returncode == 0 else [proc.stderr.strip()[:300]]
+            if not problems:
+                page, svg = html_p.read_text(encoding="utf-8"), svg_p.read_text(encoding="utf-8")
+                for marker in ("<!DOCTYPE html>", "<svg", "/*CORE-BEGIN*/", "function startFrame", "function accepts", 'id="tapeDisplay"'):
+                    if marker not in page:
+                        problems.append(f"HTML missing {marker}")
+                for marker in ("<svg", "</svg>", "<circle", "<text", "start-arrow"):
+                    if marker not in svg:
+                        problems.append(f"SVG missing {marker}")
+            st.check(not problems, rel(p), "; ".join(problems), verbose)
+    return st.done()
+
+
+def stage_python_sim(specs, verbose):
+    st = Stage("Stage 3: test_cases vs Python reference simulators")
+    total = 0
+    for p in specs:
+        spec = load(p)
+        data = build_simulation_data(spec)
+        wrong, truncated = [], 0
+        for tc in spec.get("test_cases", []):
+            total += 1
+            if data["type"] in PDA_TYPES:
+                res = simulate_pda(data, tc["input"])
+                got, truncated = res["accepted"], truncated + (res["truncated"] and not res["accepted"])
+            else:
+                got = simulate(data, tc["input"])
+            if got != tc["expected"]:
+                wrong.append(tc["input"] or "ε")
+        if not spec.get("test_cases"):
+            st.skip(f"{rel(p)} has no test_cases")
             continue
-        sid = s.get("id")
-        if not sid or not isinstance(sid, str):
-            errors.append(f"State at index {idx} missing valid string 'id'")
-        elif sid in state_ids:
-            errors.append(f"Duplicate state id '{sid}'")
-        else:
-            state_ids.add(sid)
+        detail = f"wrong on {wrong[:5]}" + (f"; {truncated} rejections hit the search bound" if truncated else "")
+        st.check(not wrong, f"{rel(p)} ({len(spec['test_cases'])} cases)", detail, verbose)
+    print(f"  {total} membership checks")
+    return st.done()
 
-        if s.get("is_start", False):
-            start_count += 1
 
-    if start_count != 1:
-        errors.append(f"Start state count is {start_count}; expected exactly 1")
+NODE_HARNESS = r"""
+const fs = require("fs");
+const jobs = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const results = [];
+for (const job of jobs) {
+  const run = new Function("AUTOMATON_SPEC", "inputs", job.core + "\nreturn inputs.map(w => accepts(w).accepted);");
+  results.push(run(job.data, job.inputs));
+}
+process.stdout.write(JSON.stringify(results));
+"""
 
-    # Alphabet validation (Sigma)
-    alphabet_raw = data.get("alphabet")
-    if not isinstance(alphabet_raw, list) or len(alphabet_raw) == 0:
-        errors.append("Missing or empty 'alphabet' list")
-        alphabet = set()
-    else:
-        alphabet = set(str(sym) for sym in alphabet_raw)
 
-    # Transitions validation (delta)
-    transitions = data.get("transitions")
-    if not isinstance(transitions, list):
-        errors.append("Missing 'transitions' list")
-    else:
-        for idx, t in enumerate(transitions):
-            if not isinstance(t, dict):
-                errors.append(f"Transition at index {idx} is not an object")
+def stage_js_sim(specs, verbose):
+    st = Stage("Stage 4: test_cases vs the shipped JavaScript simulator (Node)")
+    node = shutil.which("node")
+    if not node:
+        st.skip("node not installed; the HTML simulator logic was not executed")
+        return st.done()
+    jobs, names, expected = [], [], []
+    with tempfile.TemporaryDirectory() as tmp:
+        for p in specs:
+            spec = load(p)
+            if not spec.get("test_cases"):
                 continue
-            src = t.get("from")
-            if src not in state_ids:
-                errors.append(f"Transition {idx}: source '{src}' not in states")
-
-            dst_raw = t.get("to")
-            dst_list = dst_raw if isinstance(dst_raw, list) else [dst_raw]
-            for target in dst_list:
-                if target not in state_ids:
-                    errors.append(f"Transition {idx}: target '{target}' not in states")
-
-            symbols = parse_and_normalize_symbols(t.get("symbols", []))
-            if not symbols:
-                errors.append(f"Transition {idx}: no symbols defined")
-            for sym in symbols:
-                if sym != "ε" and sym not in alphabet:
-                    errors.append(f"Transition {idx}: symbol '{sym}' not in alphabet {alphabet}")
-
-    # Test cases validation (if present)
-    test_cases = data.get("test_cases")
-    if test_cases is not None:
-        if not isinstance(test_cases, list):
-            errors.append("'test_cases' must be a list")
-        else:
-            for idx, tc in enumerate(test_cases):
-                if not isinstance(tc, dict):
-                    errors.append(f"Test case {idx} is not an object")
-                    continue
-                if "input" not in tc or not isinstance(tc["input"], str):
-                    errors.append(f"Test case {idx} missing string 'input'")
-                if "expected" not in tc or not isinstance(tc["expected"], bool):
-                    errors.append(f"Test case {idx} missing boolean 'expected'")
-
-    return errors
+            out = Path(tmp) / f"{p.stem}.html"
+            import contextlib
+            with contextlib.redirect_stdout(io.StringIO()):
+                compile_automaton(auto_layout(spec, "auto"), str(out))
+            page = out.read_text(encoding="utf-8")
+            core = page.split("/*CORE-BEGIN*/", 1)[1].split("/*CORE-END*/", 1)[0]
+            jobs.append({"core": core, "data": build_simulation_data(spec), "inputs": [t["input"] for t in spec["test_cases"]]})
+            names.append(p)
+            expected.append([t["expected"] for t in spec["test_cases"]])
+        job_file = Path(tmp) / "jobs.json"
+        job_file.write_text(json.dumps(jobs), encoding="utf-8")
+        harness = Path(tmp) / "harness.js"
+        harness.write_text(NODE_HARNESS, encoding="utf-8")
+        proc = subprocess.run([node, str(harness), str(job_file)], capture_output=True, text=True)
+    if proc.returncode != 0:
+        st.check(False, "node harness", proc.stderr.strip()[:500])
+        return st.done()
+    for p, got, exp in zip(names, json.loads(proc.stdout), expected):
+        wrong = [jobs[names.index(p)]["inputs"][i] or "ε" for i, (g, e) in enumerate(zip(got, exp)) if g != e]
+        st.check(not wrong, f"{rel(p)} (JS)", f"wrong on {wrong[:5]}", verbose)
+    return st.done()
 
 
-def run_stage_1(spec_files: list[Path], verbose: bool) -> StageResult:
-    result = StageResult("Stage 1: JSON Schema & Integrity Validation")
-    t0 = time.time()
-    print(f"\n{bold('Stage 1:')} JSON Schema & Mathematical Integrity Validation across {len(spec_files)} specs")
-
-    for p in spec_files:
+def stage_grammars(verbose):
+    st = Stage("Stage 5: grammars and conversions")
+    for path in sorted(GRAMMARS.glob("*.cfg")) + sorted(GRAMMARS.glob("*.json")):
+        name = path.stem
         try:
-            rel_path = p.relative_to(REPO_ROOT)
-        except ValueError:
-            rel_path = p
-        errs = validate_spec_integrity(p)
-        if not errs:
-            result.record_pass()
-            if verbose:
-                print(f"  {green('✓')} {rel_path} (valid quintuple)")
-        else:
-            result.record_fail(f"{rel_path}: {'; '.join(errs)}")
-            print(f"  {red('✗')} {rel_path}:")
-            for e in errs:
-                print(f"      - {e}")
-
-    result.duration = time.time() - t0
-    status_str = green(f"{result.passed} passed") if result.failed == 0 else red(f"{result.failed} failed")
-    print(f"  Result: {status_str} in {result.duration:.2f}s")
-    return result
-
-
-# -----------------------------------------------------------------------------
-# Stage 2: Batch HTML & SVG Compilation
-# -----------------------------------------------------------------------------
-def verify_compiled_output(html_path: Path, svg_path: Path) -> list[str]:
-    """Verifies that generated HTML and SVG files satisfy structural constraints."""
-    errors = []
-    if not html_path.exists():
-        return [f"HTML artifact not created: {html_path}"]
-
-    html_size = html_path.stat().st_size
-    if html_size < 5120:
-        errors.append(f"HTML artifact size {html_size} bytes is < 5 KB")
-
-    try:
-        with open(html_path, "r", encoding="utf-8") as f:
-            content = f.read()
-    except Exception as e:
-        return [f"Failed to read HTML artifact: {e}"]
-
-    # Required markers
-    required_html_markers = [
-        "<!DOCTYPE html>",
-        "<svg",
-        "</svg>",
-        "const AUTOMATON_SPEC =",
-        "function stepSimulation",
-        "function evaluateFinal",
-        "class=\"tape-display\"",
-    ]
-    for marker in required_html_markers:
-        if marker not in content:
-            errors.append(f"HTML missing required marker: '{marker}'")
-
-    if svg_path.exists():
-        svg_size = svg_path.stat().st_size
-        if svg_size < 500:
-            errors.append(f"SVG artifact size {svg_size} bytes is < 500 B")
-        try:
-            with open(svg_path, "r", encoding="utf-8") as f:
-                svg_content = f.read()
-            for marker in ["<svg", "</svg>", "<circle", "<text"]:
-                if marker not in svg_content:
-                    errors.append(f"SVG missing required element: '{marker}'")
-        except Exception as e:
-            errors.append(f"Failed to read SVG artifact: {e}")
-    else:
-        errors.append(f"SVG artifact not created: {svg_path}")
-
-    return errors
-
-
-def run_stage_2(spec_files: list[Path], python_exe: str, renderer_path: Path, verbose: bool, fast: bool) -> StageResult:
-    result = StageResult("Stage 2: Batch HTML & SVG Compilation")
-    t0 = time.time()
-    mode_str = " (fast in-process mode)" if fast else " (subprocess isolation)"
-    print(f"\n{bold('Stage 2:')} Batch HTML & SVG Compilation across {len(spec_files)} specs{mode_str}")
-
-    with tempfile.TemporaryDirectory() as tmp_dir_str:
-        tmp_dir = Path(tmp_dir_str)
-
-        for p in spec_files:
-            try:
-                rel_path = p.relative_to(REPO_ROOT)
-            except ValueError:
-                rel_path = p
-            base_name = p.stem
-            out_html = tmp_dir / f"{base_name}.html"
-            out_svg = tmp_dir / f"{base_name}.svg"
-
-            if fast:
-                # Fast mode: in-process compilation
-                try:
-                    with open(p, "r", encoding="utf-8") as f:
-                        spec_data = json.load(f)
-                    spec_data = auto_layout(spec_data, "auto")
-                    compile_automaton(spec_data, str(out_html), str(out_svg))
-                    errs = verify_compiled_output(out_html, out_svg)
-                except Exception as e:
-                    errs = [f"Compilation error: {e}"]
-            else:
-                # Standard mode: full subprocess execution
-                cmd = [
-                    python_exe,
-                    str(renderer_path),
-                    "--spec", str(p),
-                    "--out", str(out_html),
-                    "--svg", str(out_svg),
-                ]
-                proc = subprocess.run(cmd, capture_output=True, text=True)
-                if proc.returncode != 0:
-                    errs = [f"render_automaton.py exited with code {proc.returncode}: {proc.stderr.strip()}"]
-                else:
-                    errs = verify_compiled_output(out_html, out_svg)
-
-            if not errs:
-                result.record_pass()
-                if verbose:
-                    h_sz = out_html.stat().st_size / 1024
-                    print(f"  {green('✓')} {rel_path} -> HTML ({h_sz:.1f} KB), SVG valid")
-            else:
-                result.record_fail(f"{rel_path}: {'; '.join(errs)}")
-                print(f"  {red('✗')} {rel_path}:")
-                for e in errs:
-                    print(f"      - {e}")
-
-        # Smoke subprocess test if fast mode was used
-        if fast and spec_files:
-            sample_spec = spec_files[0]
-            smoke_html = tmp_dir / "smoke.html"
-            cmd = [python_exe, str(renderer_path), "--spec", str(sample_spec), "--out", str(smoke_html)]
-            proc = subprocess.run(cmd, capture_output=True, text=True)
-            if proc.returncode != 0:
-                result.record_fail(f"Smoke CLI test failed: {proc.stderr}")
-
-    result.duration = time.time() - t0
-    status_str = green(f"{result.passed} passed") if result.failed == 0 else red(f"{result.failed} failed")
-    print(f"  Result: {status_str} in {result.duration:.2f}s")
-    return result
-
-
-# -----------------------------------------------------------------------------
-# Stage 3: Simulator Logic Verification
-# -----------------------------------------------------------------------------
-def py_simulate_automaton(sim_data: dict, input_str: str) -> bool:
-    """
-    Mathematical simulator for both DFAs and NFAs with epsilon-transitions.
-    Computes subset powerset propagation with epsilon-closures.
-    """
-    trans_map = sim_data.get("transition_map", {})
-    eps_map = sim_data.get("epsilon_map", {})
-    accept_states = set(sim_data.get("accept_states", []))
-
-    def get_eps(q):
-        if q in eps_map and eps_map[q]:
-            return eps_map[q]
-        return trans_map.get(f"{q},ε", [])
-
-    def eps_closure(states):
-        closure = set(states)
-        stack = list(states)
-        while stack:
-            curr = stack.pop()
-            for nxt in get_eps(curr):
-                if nxt not in closure:
-                    closure.add(nxt)
-                    stack.append(nxt)
-        return closure
-
-    start_st = sim_data.get("start_state")
-    active = eps_closure([start_st]) if start_st is not None else set()
-
-    for sym in input_str:
-        next_active = set()
-        for q in active:
-            targets = trans_map.get(f"{q},{sym}", [])
-            for tgt in targets:
-                next_active.update(eps_closure([tgt]))
-        active = next_active
-
-    return bool(active & accept_states)
-
-
-def run_stage_3(spec_files: list[Path], verbose: bool) -> StageResult:
-    result = StageResult("Stage 3: Simulator Logic Verification")
-    t0 = time.time()
-    total_test_cases = 0
-    passed_test_cases = 0
-    failed_test_cases = 0
-
-    print(f"\n{bold('Stage 3:')} Simulator Logic Verification across all test cases")
-
-    for p in spec_files:
-        try:
-            rel_path = p.relative_to(REPO_ROOT)
-        except ValueError:
-            rel_path = p
-        try:
-            with open(p, "r", encoding="utf-8") as f:
-                spec = json.load(f)
-        except Exception as e:
-            result.record_fail(f"{rel_path}: JSON load error {e}")
+            g = cfg_tools.load_grammar(str(path))
+        except cfg_tools.GrammarError as e:
+            st.check(False, rel(path), str(e))
             continue
+        lang = cfg_tools.generate(g, MAX_LEN)
+        words = list(cfg_tools.all_words(g.terminals, MAX_LEN))
 
-        test_cases = spec.get("test_cases", [])
-        sim_data = build_simulation_data(spec)
+        if name in GRAMMAR_LANGUAGES:
+            pred = GRAMMAR_LANGUAGES[name]
+            wrong = [w or "ε" for w in words if (w in lang) != bool(pred(w))]
+            st.check(not wrong, f"{name}: L(G) matches its lecture language up to length {MAX_LEN}", f"differs on {wrong[:5]}", verbose)
+        parser_wrong = [w or "ε" for w in words[:300] if cfg_tools.Parser(g, w).accepts() != (w in lang)]
+        st.check(not parser_wrong, f"{name}: parser agrees with generator", f"differs on {parser_wrong[:5]}", verbose)
 
-        if not test_cases:
-            # Spec has no test_cases: verify sample_input doesn't crash
-            sample_inp = spec.get("sample_input", "")
-            try:
-                _ = py_simulate_automaton(sim_data, sample_inp)
-                result.record_pass()
-                if verbose:
-                    print(f"  {green('✓')} {rel_path} (no test_cases, sample_input '{sample_inp}' simulated)")
-            except Exception as e:
-                result.record_fail(f"{rel_path}: sample_input simulation failed: {e}")
+        if name in UNAMBIGUOUS or name in AMBIGUOUS:
+            amb = next((w for w in sorted(lang, key=len) if cfg_tools.Parser(g, w).count() >= 2), None)
+            st.check((amb is None) == (name in UNAMBIGUOUS), f"{name}: ambiguity search",
+                     f"found ambiguous '{amb}'" if amb is not None else "no ambiguous string found", verbose)
+
+        pda = cfg_tools.to_pda(g, test_len=4)
+        errs = validate_spec(pda)
+        data = build_simulation_data(pda)
+        wrong = [t["input"] or "ε" for t in pda["test_cases"] if simulate_pda(data, t["input"])["accepted"] != t["expected"]]
+        st.check(not errs and not wrong, f"{name}: Theorem 1.5.3 PDA accepts exactly L(G) up to length 4",
+                 "; ".join(errs[:3]) or f"differs on {wrong[:5]}", verbose)
+
+        if g.classify().startswith("right regular"):
+            nfa = cfg_tools.to_nfa(g, test_len=MAX_LEN)
+            wrong = [t["input"] or "ε" for t in nfa["test_cases"] if simulate(nfa, t["input"]) != t["expected"]]
+            st.check(not validate_spec(nfa) and not wrong, f"{name}: Lemma 1.2.3 NFA accepts exactly L(G)", f"differs on {wrong[:5]}", verbose)
+
+    for path in sorted(EXAMPLES.glob("*.json")):
+        spec = load(path)
+        if spec.get("type") in PDA_TYPES:
             continue
+        g = cfg_tools.from_nfa(spec)
+        lang = cfg_tools.generate(g, MAX_LEN)
+        wrong = [w or "ε" for w in cfg_tools.all_words(spec["alphabet"], MAX_LEN) if (w in lang) != simulate(spec, w)]
+        st.check(not wrong, f"{path.stem}: Lemma 1.2.2 grammar generates L(M)", f"differs on {wrong[:5]}", verbose)
 
-        spec_failures = []
-        for idx, tc in enumerate(test_cases):
-            inp = tc.get("input", "")
-            expected = tc.get("expected", False)
-            total_test_cases += 1
-            got = py_simulate_automaton(sim_data, inp)
-
-            if got == expected:
-                passed_test_cases += 1
-            else:
-                failed_test_cases += 1
-                spec_failures.append(f"case {idx} inp='{inp}': expected {expected}, got {got}")
-
-        if not spec_failures:
-            result.record_pass()
-            if verbose:
-                print(f"  {green('✓')} {rel_path} ({len(test_cases)}/{len(test_cases)} test cases passed)")
-        else:
-            result.record_fail(f"{rel_path}: {len(spec_failures)} failed cases ({'; '.join(spec_failures[:3])})")
-            print(f"  {red('✗')} {rel_path}:")
-            for f_msg in spec_failures:
-                print(f"      - {f_msg}")
-
-    result.duration = time.time() - t0
-    tc_summary = f"{passed_test_cases}/{total_test_cases} test cases passed"
-    status_str = green(tc_summary) if failed_test_cases == 0 else red(f"{failed_test_cases} test cases failed")
-    print(f"  Result: {status_str} across {result.passed} specs in {result.duration:.2f}s")
-    return result
+    g = cfg_tools.load_grammar(text="E -> E+E | E*E | (E) | a")
+    p = cfg_tools.Parser(g, "a+a*a")
+    trees = p.trees(limit=2)
+    st.check(p.count() == 2 and len(trees) == 2 and trees[0] != trees[1]
+             and all(cfg_tools.tree_yield(t) == "a+a*a" for t in trees), "G4: a+a*a has exactly two parse trees (p. 12)", "", verbose)
+    g = cfg_tools.load_grammar(str(GRAMMARS / "balanced_parens.cfg"))
+    trees = cfg_tools.Parser(g, "(())()").trees(limit=2)
+    st.check(len(trees) == 2 and all(cfg_tools.tree_yield(t) == "(())()" for t in trees),
+             "G2: (())() has two distinct parse trees (p. 10)", "", verbose)
+    return st.done()
 
 
-# -----------------------------------------------------------------------------
-# Stage 4: CLI Interface Verification
-# -----------------------------------------------------------------------------
-def run_stage_4(python_exe: str, renderer_path: Path, sample_spec_path: Path, verbose: bool, fast: bool) -> StageResult:
-    result = StageResult("Stage 4: CLI Interface Verification")
-    t0 = time.time()
-    print(f"\n{bold('Stage 4:')} CLI Interface Verification of render_automaton.py")
+def stage_cli(verbose):
+    st = Stage("Stage 6: CLI behaviour")
+    render = [sys.executable, str(SCRIPTS / "render_automaton.py")]
+    cfg = [sys.executable, str(SCRIPTS / "cfg_tools.py")]
+    sample = EXAMPLES / "fig1_10_product_union.json"
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
 
-    with tempfile.TemporaryDirectory() as tmp_dir_str:
-        tmp_dir = Path(tmp_dir_str)
+        def run(cmd):
+            return subprocess.run(cmd, capture_output=True, text=True)
 
-        # Test 1: --help
-        res = subprocess.run([python_exe, str(renderer_path), "--help"], capture_output=True, text=True)
-        if res.returncode == 0 and "--spec" in res.stdout and "--out" in res.stdout:
-            result.record_pass()
-            if verbose: print(f"  {green('✓')} CLI --help flag returned code 0 with expected flags")
-        else:
-            result.record_fail(f"--help failed: rc={res.returncode}, out={res.stdout}")
+        r = run(render + ["--help"])
+        st.check(r.returncode == 0 and "--spec" in r.stdout, "render --help", r.stderr, verbose)
+        st.check(run(render).returncode != 0, "render without arguments fails", "", verbose)
+        st.check(run(render + ["--spec", str(t / "missing.json"), "--out", str(t / "x.html")]).returncode == 1,
+                 "missing spec exits 1", "", verbose)
+        bad = t / "bad.json"
+        bad.write_text(json.dumps({"type": "dfa", "alphabet": ["0"], "states": [{"id": "a", "is_start": True}],
+                                   "transitions": []}), encoding="utf-8")
+        r = run(render + ["--spec", str(bad), "--out", str(t / "bad.html")])
+        st.check(r.returncode == 2 and "not total" in r.stderr, "partial DFA exits 2 with a reason", r.stderr, verbose)
+        wrong_tc = t / "wrong_tc.json"
+        spec = load(EXAMPLES / "decimal_mod3.json")
+        spec["test_cases"] = [{"input": "1", "expected": True}]
+        wrong_tc.write_text(json.dumps(spec), encoding="utf-8")
+        r = run(render + ["--spec", str(wrong_tc), "--out", str(t / "w.html")])
+        st.check(r.returncode == 2 and "disagree" in r.stderr, "wrong test_case blocks rendering", r.stderr, verbose)
+        for layout in ("auto", "linear", "circle", "grid_2x3"):
+            r = run(render + ["--spec", str(sample), "--out", str(t / f"{layout}.html"), "--svg", str(t / f"{layout}.svg"), "--layout", layout])
+            st.check(r.returncode == 0 and (t / f"{layout}.svg").exists(), f"layout {layout}", r.stderr, verbose)
 
-        # Test 2: Missing required arguments
-        res = subprocess.run([python_exe, str(renderer_path)], capture_output=True, text=True)
-        if res.returncode != 0:
-            result.record_pass()
-            if verbose: print(f"  {green('✓')} Missing arguments correctly rejected with code {res.returncode}")
-        else:
-            result.record_fail("Missing arguments unexpectedly succeeded with code 0")
-
-        # Test 3: Non-existent spec file
-        res = subprocess.run([
-            python_exe, str(renderer_path),
-            "--spec", "non_existent_automaton_spec_xyz.json",
-            "--out", str(tmp_dir / "out.html")
-        ], capture_output=True, text=True)
-        if res.returncode != 0:
-            result.record_pass()
-            if verbose: print(f"  {green('✓')} Non-existent spec correctly rejected with code {res.returncode}")
-        else:
-            result.record_fail("Non-existent spec unexpectedly returned code 0")
-
-        # Test 4: Layout engine variations
-        layouts = ["linear", "circle", "grid_2x3"] if fast else ["auto", "linear", "circle", "grid_2x2", "grid_2x3"]
-        for l_opt in layouts:
-            out_html = tmp_dir / f"layout_{l_opt}.html"
-            out_svg = tmp_dir / f"layout_{l_opt}.svg"
-            cmd = [
-                python_exe, str(renderer_path),
-                "--spec", str(sample_spec_path),
-                "--out", str(out_html),
-                "--svg", str(out_svg),
-                "--layout", l_opt
-            ]
-            res = subprocess.run(cmd, capture_output=True, text=True)
-            if res.returncode == 0 and out_html.exists() and out_svg.exists():
-                result.record_pass()
-                if verbose: print(f"  {green('✓')} Layout '--layout {l_opt}' generated HTML and SVG cleanly")
-            else:
-                result.record_fail(f"Layout '{l_opt}' failed: rc={res.returncode}, err={res.stderr.strip()}")
-
-        # Test 5: Optional --svg omission
-        out_no_svg = tmp_dir / "no_svg.html"
-        cmd = [python_exe, str(renderer_path), "--spec", str(sample_spec_path), "--out", str(out_no_svg)]
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode == 0 and out_no_svg.exists():
-            result.record_pass()
-            if verbose: print(f"  {green('✓')} Command succeeded with --svg omitted")
-        else:
-            result.record_fail(f"Omission of --svg failed: rc={res.returncode}")
-
-    result.duration = time.time() - t0
-    status_str = green(f"{result.passed} passed") if result.failed == 0 else red(f"{result.failed} failed")
-    print(f"  Result: {status_str} in {result.duration:.2f}s")
-    return result
-
-
-# -----------------------------------------------------------------------------
-# Stage 5: Summary Report & Runner Orchestration
-# -----------------------------------------------------------------------------
-def print_summary_table(results: list[StageResult], total_time: float) -> int:
-    header = f"{bold('Stage'):<45} {bold('Passed'):>8} {bold('Failed'):>8} {bold('Skipped'):>8} {bold('Time'):>9}"
-    sep = "-" * 82
-    print(f"\n{bold(cyan('=' * 82))}")
-    print(f"{bold(cyan('  AUTOMATA PIPELINE VERIFICATION SUITE — SUMMARY REPORT'))}")
-    print(f"{bold(cyan('=' * 82))}")
-    print(f"  {header}")
-    print(f"  {sep}")
-
-    total_passed = 0
-    total_failed = 0
-    total_skipped = 0
-
-    for r in results:
-        total_passed += r.passed
-        total_failed += r.failed
-        total_skipped += r.skipped
-
-        p_str = f"{r.passed:>8}"
-        f_str = f"{r.failed:>8}"
-        s_str = f"{r.skipped:>8}"
-        pass_col = green(p_str) if r.passed > 0 else p_str
-        fail_col = red(f_str) if r.failed > 0 else f_str
-        skip_col = yellow(s_str) if r.skipped > 0 else s_str
-        time_col = f"{r.duration:>8.2f}s"
-
-        print(f"  {r.name:<45} {pass_col} {fail_col} {skip_col}  {time_col}")
-
-    print(f"  {sep}")
-    print(f"  {bold('Total Suite Execution Time:')} {total_time:.2f}s")
-    print(f"{bold(cyan('=' * 82))}")
-
-    if total_failed == 0:
-        print(f"  {bold(green('FINAL VERDICT: ALL TESTS PASSED (100% SUCCESS)'))}")
-        print(f"{bold(cyan('=' * 82))}\n")
-        return 0
-    else:
-        print(f"  {bold(red(f'FINAL VERDICT: VERIFICATION FAILED ({total_failed} FAILING CHECKS)'))}")
-        print(f"{bold(cyan('=' * 82))}\n")
-        return 1
+        anbn = str(GRAMMARS / "anbn.cfg")
+        r = run(cfg + ["derive", "--grammar", anbn, "--input", "0011", "--out", str(t / "tree.html"), "--svg", str(t / "tree.svg")])
+        st.check(r.returncode == 0 and "S ⇒ 0S1 ⇒ 00S11 ⇒ 0011" in r.stdout and (t / "tree.html").exists(),
+                 "cfg_tools derive writes leftmost derivation and parse tree", r.stdout + r.stderr, verbose)
+        r = run(cfg + ["compare", "--text", "S -> aSb | ε", "--predicate", "w.count('a') == w.count('b')", "--max-len", "4"])
+        st.check(r.returncode == 1 and "'ba'" in r.stdout, "cfg_tools compare reports the shortest counterexample", r.stdout, verbose)
+        r = run(cfg + ["to-pda", "--grammar", anbn, "--out", str(t / "pda.json")])
+        r2 = run(render + ["--spec", str(t / "pda.json"), "--out", str(t / "pda.html")])
+        st.check(r.returncode == 0 and r2.returncode == 0, "cfg_tools to-pda output renders", r.stderr + r2.stderr, verbose)
+        r = run(cfg + ["check", "--text", "S -> aS | A"])
+        st.check(r.returncode == 2 and "has no rules" in r.stderr, "undefined variable is reported", r.stdout + r.stderr, verbose)
+    return st.done()
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Automata Pipeline automated verification harness"
-    )
-    parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose per-spec and per-test logs")
-    parser.add_argument("--specs-dir", default=str(REPO_ROOT / "specs"), help="Path to specs directory")
-    parser.add_argument("--examples-dir", default=str(SCRIPTS_DIR / "examples"), help="Path to examples directory")
-    parser.add_argument("--fast", action="store_true", help="Fast mode: in-process compilation and smoke CLI checks")
-    parser.add_argument("--stage", type=int, choices=[1, 2, 3, 4], help="Run only a specific stage (1-4)")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--verbose", "-v", action="store_true")
+    ap.add_argument("--stage", type=int, choices=range(1, 7))
+    ap.add_argument("--specs-dir", default=str(REPO_ROOT / "specs"), help="extra working specs to include (if present)")
+    args = ap.parse_args()
 
-    args = parser.parse_args()
+    specs = sorted(EXAMPLES.glob("*.json"))
+    extra = Path(args.specs_dir)
+    if extra.is_dir():
+        specs += sorted(extra.glob("*.json"))
+    print(f"Checking {len(specs)} machine specs and {len(list(GRAMMARS.glob('*.*')))} grammars")
 
-    python_exe = sys.executable
-    renderer_path = SCRIPTS_DIR / "render_automaton.py"
+    stages = {
+        1: lambda: stage_validation(specs, args.verbose),
+        2: lambda: stage_compile(specs, args.verbose),
+        3: lambda: stage_python_sim(specs, args.verbose),
+        4: lambda: stage_js_sim(specs, args.verbose),
+        5: lambda: stage_grammars(args.verbose),
+        6: lambda: stage_cli(args.verbose),
+    }
+    results = [fn() for n, fn in stages.items() if args.stage in (None, n)]
 
-    if not renderer_path.exists():
-        print(f"Error: Renderer script not found at {renderer_path}", file=sys.stderr)
-        sys.exit(1)
-
-    specs_dir = Path(args.specs_dir)
-    examples_dir = Path(args.examples_dir)
-
-    spec_files = []
-    seen = set()
-    if specs_dir.exists():
-        for p in sorted(specs_dir.glob("*.json")):
-            resolved = p.resolve()
-            if resolved not in seen:
-                seen.add(resolved)
-                spec_files.append(p)
-    if examples_dir.exists():
-        for p in sorted(examples_dir.glob("*.json")):
-            resolved = p.resolve()
-            if resolved not in seen:
-                seen.add(resolved)
-                spec_files.append(p)
-
-    if not spec_files:
-        print(f"Error: No spec files found in {specs_dir} or {examples_dir}", file=sys.stderr)
-        sys.exit(1)
-
-    # Pick representative spec for CLI tests
-    sample_spec = next((s for s in spec_files if "fig1_10_union" in s.name or "fig1_10_product_union" in s.name), spec_files[0])
-
-    print(f"{bold('Automata Pipeline Automated Test Runner')}")
-    print(f"Discovered {len(spec_files)} machine specifications across:")
-    print(f"  - Specs:    {specs_dir}")
-    print(f"  - Examples: {examples_dir}")
-
-    total_start = time.time()
-    results = []
-
-    if args.stage is None or args.stage == 1:
-        results.append(run_stage_1(spec_files, args.verbose))
-    if args.stage is None or args.stage == 2:
-        results.append(run_stage_2(spec_files, python_exe, renderer_path, args.verbose, args.fast))
-    if args.stage is None or args.stage == 3:
-        results.append(run_stage_3(spec_files, args.verbose))
-    if args.stage is None or args.stage == 4:
-        results.append(run_stage_4(python_exe, renderer_path, sample_spec, args.verbose, args.fast))
-
-    total_duration = time.time() - total_start
-    exit_code = print_summary_table(results, total_duration)
-    sys.exit(exit_code)
+    print("\n" + "=" * 78)
+    for r in results:
+        print(f"  {r.name:<62} {r.passed:>4} ✓ {r.failed:>3} ✗ {r.skipped:>2} -")
+    failed = sum(r.failed for r in results)
+    print("=" * 78)
+    print("  ALL CHECKS PASSED" if not failed else f"  {failed} CHECK(S) FAILED")
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":

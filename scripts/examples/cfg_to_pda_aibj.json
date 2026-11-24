@@ -1,0 +1,650 @@
+{
+  "name": "aibj_i_gt_j_pda",
+  "type": "pda",
+  "title": "PDA from CFG aibj_i_gt_j (Theorem 1.5.3)",
+  "subtitle": "Type-1 push S$, Type-2 expand a variable, Type-3 match a terminal, Type-4 pop $ and accept",
+  "acceptance": "final_and_empty",
+  "alphabet": [
+    "a",
+    "b"
+  ],
+  "stack_alphabet": [
+    "S",
+    "A",
+    "a",
+    "b",
+    "$"
+  ],
+  "width": 760,
+  "height": 330,
+  "sample_input": "aaaa",
+  "states": [
+    {
+      "id": "p",
+      "label": "p",
+      "x": 130,
+      "y": 182,
+      "is_start": true
+    },
+    {
+      "id": "q",
+      "label": "q",
+      "x": 380,
+      "y": 182
+    },
+    {
+      "id": "r",
+      "label": "r",
+      "x": 630,
+      "y": 182,
+      "is_accept": true
+    }
+  ],
+  "transitions": [
+    {
+      "from": "p",
+      "to": "q",
+      "rules": [
+        {
+          "read": "ε",
+          "pop": "ε",
+          "push": [
+            "S",
+            "$"
+          ]
+        }
+      ],
+      "label_offset": -16
+    },
+    {
+      "from": "q",
+      "to": "q",
+      "loop": "top",
+      "rules": [
+        {
+          "read": "ε",
+          "pop": [
+            "S"
+          ],
+          "push": [
+            "a",
+            "S"
+          ]
+        },
+        {
+          "read": "ε",
+          "pop": [
+            "S"
+          ],
+          "push": [
+            "a",
+            "A"
+          ]
+        },
+        {
+          "read": "ε",
+          "pop": [
+            "A"
+          ],
+          "push": [
+            "a",
+            "A",
+            "b"
+          ]
+        },
+        {
+          "read": "ε",
+          "pop": [
+            "A"
+          ],
+          "push": "ε"
+        }
+      ]
+    },
+    {
+      "from": "q",
+      "to": "q",
+      "loop": "bottom",
+      "rules": [
+        {
+          "read": "a",
+          "pop": [
+            "a"
+          ],
+          "push": "ε"
+        },
+        {
+          "read": "b",
+          "pop": [
+            "b"
+          ],
+          "push": "ε"
+        }
+      ]
+    },
+    {
+      "from": "q",
+      "to": "r",
+      "rules": [
+        {
+          "read": "ε",
+          "pop": [
+            "$"
+          ],
+          "push": "ε"
+        }
+      ],
+      "label_offset": -16
+    }
+  ],
+  "test_cases": [
+    {
+      "input": "",
+      "expected": false
+    },
+    {
+      "input": "a",
+      "expected": true
+    },
+    {
+      "input": "b",
+      "expected": false
+    },
+    {
+      "input": "aa",
+      "expected": true
+    },
+    {
+      "input": "ab",
+      "expected": false
+    },
+    {
+      "input": "ba",
+      "expected": false
+    },
+    {
+      "input": "bb",
+      "expected": false
+    },
+    {
+      "input": "aaa",
+      "expected": true
+    },
+    {
+      "input": "aab",
+      "expected": true
+    },
+    {
+      "input": "aba",
+      "expected": false
+    },
+    {
+      "input": "abb",
+      "expected": false
+    },
+    {
+      "input": "baa",
+      "expected": false
+    },
+    {
+      "input": "bab",
+      "expected": false
+    },
+    {
+      "input": "bba",
+      "expected": false
+    },
+    {
+      "input": "bbb",
+      "expected": false
+    },
+    {
+      "input": "aaaa",
+      "expected": true
+    },
+    {
+      "input": "aaab",
+      "expected": true
+    },
+    {
+      "input": "aaba",
+      "expected": false
+    },
+    {
+      "input": "aabb",
+      "expected": false
+    },
+    {
+      "input": "abaa",
+      "expected": false
+    },
+    {
+      "input": "abab",
+      "expected": false
+    },
+    {
+      "input": "abba",
+      "expected": false
+    },
+    {
+      "input": "abbb",
+      "expected": false
+    },
+    {
+      "input": "baaa",
+      "expected": false
+    },
+    {
+      "input": "baab",
+      "expected": false
+    },
+    {
+      "input": "baba",
+      "expected": false
+    },
+    {
+      "input": "babb",
+      "expected": false
+    },
+    {
+      "input": "bbaa",
+      "expected": false
+    },
+    {
+      "input": "bbab",
+      "expected": false
+    },
+    {
+      "input": "bbba",
+      "expected": false
+    },
+    {
+      "input": "bbbb",
+      "expected": false
+    },
+    {
+      "input": "aaaaa",
+      "expected": true
+    },
+    {
+      "input": "aaaab",
+      "expected": true
+    },
+    {
+      "input": "aaaba",
+      "expected": false
+    },
+    {
+      "input": "aaabb",
+      "expected": true
+    },
+    {
+      "input": "aabaa",
+      "expected": false
+    },
+    {
+      "input": "aabab",
+      "expected": false
+    },
+    {
+      "input": "aabba",
+      "expected": false
+    },
+    {
+      "input": "aabbb",
+      "expected": false
+    },
+    {
+      "input": "abaaa",
+      "expected": false
+    },
+    {
+      "input": "abaab",
+      "expected": false
+    },
+    {
+      "input": "ababa",
+      "expected": false
+    },
+    {
+      "input": "ababb",
+      "expected": false
+    },
+    {
+      "input": "abbaa",
+      "expected": false
+    },
+    {
+      "input": "abbab",
+      "expected": false
+    },
+    {
+      "input": "abbba",
+      "expected": false
+    },
+    {
+      "input": "abbbb",
+      "expected": false
+    },
+    {
+      "input": "baaaa",
+      "expected": false
+    },
+    {
+      "input": "baaab",
+      "expected": false
+    },
+    {
+      "input": "baaba",
+      "expected": false
+    },
+    {
+      "input": "baabb",
+      "expected": false
+    },
+    {
+      "input": "babaa",
+      "expected": false
+    },
+    {
+      "input": "babab",
+      "expected": false
+    },
+    {
+      "input": "babba",
+      "expected": false
+    },
+    {
+      "input": "babbb",
+      "expected": false
+    },
+    {
+      "input": "bbaaa",
+      "expected": false
+    },
+    {
+      "input": "bbaab",
+      "expected": false
+    },
+    {
+      "input": "bbaba",
+      "expected": false
+    },
+    {
+      "input": "bbabb",
+      "expected": false
+    },
+    {
+      "input": "bbbaa",
+      "expected": false
+    },
+    {
+      "input": "bbbab",
+      "expected": false
+    },
+    {
+      "input": "bbbba",
+      "expected": false
+    },
+    {
+      "input": "bbbbb",
+      "expected": false
+    },
+    {
+      "input": "aaaaaa",
+      "expected": true
+    },
+    {
+      "input": "aaaaab",
+      "expected": true
+    },
+    {
+      "input": "aaaaba",
+      "expected": false
+    },
+    {
+      "input": "aaaabb",
+      "expected": true
+    },
+    {
+      "input": "aaabaa",
+      "expected": false
+    },
+    {
+      "input": "aaabab",
+      "expected": false
+    },
+    {
+      "input": "aaabba",
+      "expected": false
+    },
+    {
+      "input": "aaabbb",
+      "expected": false
+    },
+    {
+      "input": "aabaaa",
+      "expected": false
+    },
+    {
+      "input": "aabaab",
+      "expected": false
+    },
+    {
+      "input": "aababa",
+      "expected": false
+    },
+    {
+      "input": "aababb",
+      "expected": false
+    },
+    {
+      "input": "aabbaa",
+      "expected": false
+    },
+    {
+      "input": "aabbab",
+      "expected": false
+    },
+    {
+      "input": "aabbba",
+      "expected": false
+    },
+    {
+      "input": "aabbbb",
+      "expected": false
+    },
+    {
+      "input": "abaaaa",
+      "expected": false
+    },
+    {
+      "input": "abaaab",
+      "expected": false
+    },
+    {
+      "input": "abaaba",
+      "expected": false
+    },
+    {
+      "input": "abaabb",
+      "expected": false
+    },
+    {
+      "input": "ababaa",
+      "expected": false
+    },
+    {
+      "input": "ababab",
+      "expected": false
+    },
+    {
+      "input": "ababba",
+      "expected": false
+    },
+    {
+      "input": "ababbb",
+      "expected": false
+    },
+    {
+      "input": "abbaaa",
+      "expected": false
+    },
+    {
+      "input": "abbaab",
+      "expected": false
+    },
+    {
+      "input": "abbaba",
+      "expected": false
+    },
+    {
+      "input": "abbabb",
+      "expected": false
+    },
+    {
+      "input": "abbbaa",
+      "expected": false
+    },
+    {
+      "input": "abbbab",
+      "expected": false
+    },
+    {
+      "input": "abbbba",
+      "expected": false
+    },
+    {
+      "input": "abbbbb",
+      "expected": false
+    },
+    {
+      "input": "baaaaa",
+      "expected": false
+    },
+    {
+      "input": "baaaab",
+      "expected": false
+    },
+    {
+      "input": "baaaba",
+      "expected": false
+    },
+    {
+      "input": "baaabb",
+      "expected": false
+    },
+    {
+      "input": "baabaa",
+      "expected": false
+    },
+    {
+      "input": "baabab",
+      "expected": false
+    },
+    {
+      "input": "baabba",
+      "expected": false
+    },
+    {
+      "input": "baabbb",
+      "expected": false
+    },
+    {
+      "input": "babaaa",
+      "expected": false
+    },
+    {
+      "input": "babaab",
+      "expected": false
+    },
+    {
+      "input": "bababa",
+      "expected": false
+    },
+    {
+      "input": "bababb",
+      "expected": false
+    },
+    {
+      "input": "babbaa",
+      "expected": false
+    },
+    {
+      "input": "babbab",
+      "expected": false
+    },
+    {
+      "input": "babbba",
+      "expected": false
+    },
+    {
+      "input": "babbbb",
+      "expected": false
+    },
+    {
+      "input": "bbaaaa",
+      "expected": false
+    },
+    {
+      "input": "bbaaab",
+      "expected": false
+    },
+    {
+      "input": "bbaaba",
+      "expected": false
+    },
+    {
+      "input": "bbaabb",
+      "expected": false
+    },
+    {
+      "input": "bbabaa",
+      "expected": false
+    },
+    {
+      "input": "bbabab",
+      "expected": false
+    },
+    {
+      "input": "bbabba",
+      "expected": false
+    },
+    {
+      "input": "bbabbb",
+      "expected": false
+    },
+    {
+      "input": "bbbaaa",
+      "expected": false
+    },
+    {
+      "input": "bbbaab",
+      "expected": false
+    },
+    {
+      "input": "bbbaba",
+      "expected": false
+    },
+    {
+      "input": "bbbabb",
+      "expected": false
+    },
+    {
+      "input": "bbbbaa",
+      "expected": false
+    },
+    {
+      "input": "bbbbab",
+      "expected": false
+    },
+    {
+      "input": "bbbbba",
+      "expected": false
+    },
+    {
+      "input": "bbbbbb",
+      "expected": false
+    }
+  ]
+}

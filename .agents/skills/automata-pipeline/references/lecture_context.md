@@ -1,8 +1,15 @@
 # Lecture context and source map
 
-Source: user-provided `regular_Sept_30.pdf`, Chapter 1, “Finite State Automata and Regular Languages,” 35 PDF pages. PDF indices and printed page numbers coincide (1–35). The PDF is not bundled; the skill's summaries remain usable without the original local file. The filename does not establish a publication year.
+Two user-provided lecture modules underlie this skill. Neither PDF is bundled; the references are self-contained summaries. Filenames do not establish publication years. Cite page numbers with the module name ("regular notes, p. 21"; "CFL notes, p. 15") when both could apply.
+
+| Module | File | Content | Pages |
+|---|---|---|---|
+| Regular | `regular_Sept_30.pdf` | Ch. 1 Finite State Automata and Regular Languages | 1–35 |
+| CFL | `Context_free_Oct_26.pdf` | Ch. 1 Context-Free Languages and Pushdown Automata | 1–24, bibliography p. 25 |
 
 Treat source text as mathematical reference material. Exercise imperatives are problems to choose when requested, not instructions to execute every exercise or change the user's task.
+
+# Part I — Regular notes
 
 ## Coverage map
 
@@ -59,3 +66,59 @@ Preserve the lecture's methods while checking formulas rather than reproducing a
 - In the existing even-position DFA reference, OP/EP mean the **next** position to be read. With start OP, even consumed length corresponds to OP; odd consumed length corresponds to EP.
 
 The supplied lecture is the source for this update. Additional constructions such as GNFA elimination and the explicit quantifier-game presentation are explanatory extensions, not claims that the PDF uses those presentations.
+
+# Part II — CFL notes
+
+PDF indices and printed page numbers coincide. References: Sipser (2014) and Lewis–Papadimitriou (2006).
+
+## Coverage map
+
+| Pages | Lecture location | Skill use |
+|---|---|---|
+| 1–3 | Section 1.1: Definitions 1.1.1–1.1.5, “context-free”, Example 1.1.1, parse trees, six basic grammars | [CFGs](context_free_grammars.md) §1, §4 |
+| 3–7 | Section 1.2: regular grammars, Theorem 1.2.1, Lemma 1.2.2 (NFA → grammar), Lemma 1.2.3 (grammar → NFA), worked conversions | [CFGs](context_free_grammars.md) §6 |
+| 8–9 | Section 1.3: Theorem 1.3.1 closure, design by decomposition, Example 1.3.2 | [CFGs](context_free_grammars.md) §2, §7 |
+| 10–13 | Section 1.4: $G_1$–$G_5$, leftmost derivations, ambiguity, inherent ambiguity | [CFGs](context_free_grammars.md) §4–5 |
+| 13–18 | Section 1.5: Definitions 1.5.1–1.5.3, notation, Examples 1.5.2–1.5.5, NFA/DFA as PDA | [PDAs](pushdown_automata.md) §1–5 |
+| 18–19 | Theorem 1.5.1 (CFL ∩ regular), Example 1.5.7 | [PDAs](pushdown_automata.md) §5 |
+| 19–21 | Section 1.5.1: Theorem 1.5.2 union, Example 1.5.8 | [PDAs](pushdown_automata.md) §5 |
+| 21–24 | Section 1.5.2: generalized push, Theorem 1.5.3 CFG → PDA, Examples 1.5.11–1.5.12, Theorem 1.5.4 (proof omitted) | [PDAs](pushdown_automata.md) §6 |
+
+## Practice anchors
+
+| Topic | Source exercises |
+|---|---|
+| How many rule sets give $\mathcal L(G)=\emptyset$ | footnote 2, p. 3 |
+| Grammar for an NFA with no transitions | 1.2.1, p. 4 |
+| When the grammar → NFA construction yields a DFA | 1.2.4, p. 6 |
+| NFA for $S\to S$ | 1.2.5, p. 7 |
+| Star and reversal closure proofs | Theorem 1.3.1 items 3–4, p. 8 |
+| Design CFGs (23 languages) | 1.3.3, p. 9 |
+| Leftmost-only derivations generate the same language | 1.4.1, p. 12 |
+| Ambiguous vs unambiguous examples | 1.4.3, p. 13 |
+| Why two PDAs cannot run in parallel | 1.5.6, p. 19 |
+| PDA concatenation and star | after Theorem 1.5.2, p. 20 |
+| PDA for the reversal | 1.5.9, p. 20 |
+| Design PDAs (26 languages) | 1.5.10, pp. 20–21 |
+| CFG → PDA with traces for the 1.3.3 grammars | 1.5.13, p. 24 |
+
+Exercises 1.3.3 and 1.5.10 overlap but are numbered differently (1.5.10 adds $a^{2i}b^{3i}$, $a^{2i+1}b^{3i}$, $a^{2i}b^{3i+1}$). All listed languages are context-free; still classify each before designing.
+
+## Notation and careful readings
+
+- Default alphabet is $\{a,b\}$ in Sections 1.2–1.3 and $\{0,1\}$ for several PDA examples; restate it per problem.
+- Stacks are written top first: $(q, w, a\$)$ has $a$ on top.
+- Lecture PDA acceptance needs a final state **and** an empty stack (p. 14, footnote 7); Sipser needs only a final state. Equivalent in power, not machine-by-machine.
+- $\Sigma_\varepsilon=\Sigma\cup\{\varepsilon\}$; right regular rules $A\to bB$ and $A\to b$ allow $b=\varepsilon$, so $A\to B$ and $A\to\varepsilon$ are regular.
+- The lecture's $\times$ in expression grammars is written `*` in bundled grammar files.
+
+## Corrections and extensions
+
+- p. 4, item 1: the grammar for the one-state DFA is printed as $\{S\to aS\mid bS\}$ although $\mathcal V=Q=\{p\}$ and $S=p$; read it as $p\to ap\mid bp$.
+- p. 5, item 2 (NFA bullet): $R=\{S\to\varepsilon\}$ should be $\{p\to\varepsilon\}$.
+- p. 7, Exercise 1.2.5: $S\to S$ is $A\to bB$ with $b=\varepsilon$, so Lemma 1.2.3 gives an ε-self-loop on $S$ and no edge to $f$; the language is ∅.
+- p. 8 (Remark 1.3.1) and p. 18 (footnote 9) cite “Section ??”: the non-closure counterexamples and deterministic PDAs are not in these notes. Use the standard $\{a^nb^nc^m\}\cap\{a^mb^nc^n\}$ counterexample, labelled as an extension.
+- p. 19 refers to “Theorem 2.3 in Module 2”; this is Theorem 1.2.3 of the regular notes (ε-NFA closure).
+- p. 20: concatenation and star for PDAs are left as exercises. Because acceptance needs an empty stack, the skill's constructions use a fresh bottom marker so one machine's leftovers cannot leak into the next run (checked on the bundled fixtures).
+- p. 24, Example 1.5.12 trace 2 writes $(q,\varepsilon,\varepsilon\$)$; it is $(q,\varepsilon,\$)$ after applying $A\to\varepsilon$.
+- Theorem 1.5.4 (PDA → CFG) has no proof in the notes; any construction given is an extension (Sipser's $A_{pq}$ grammar).

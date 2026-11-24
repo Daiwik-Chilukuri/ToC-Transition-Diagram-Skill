@@ -1,71 +1,86 @@
 ---
 name: automata-pipeline
-description: Use when solving or practicing formal-language problems involving DFA, NFA, epsilon transitions, regular closure operations, regular expressions, automata conversion, pumping lemma, or nonregularity proofs. Applies to academic regex semantics, not general programming regex troubleshooting.
+description: Solves, checks, and tutors theory-of-computation problems — DFAs, NFAs, ε-NFAs, product and subset constructions, academic regular expressions, pumping-lemma and nonregularity proofs, context-free grammars (design, derivations, parse trees, ambiguity, regular grammars), and pushdown automata (design, closure, CFG-to-PDA) — and produces verified interactive diagrams. Use for formal-language coursework, proofs, and practice. Not for debugging programming-language regexes or building compiler parsers.
 ---
 
 # Automata Pipeline
 
-Choose a mathematically valid construction or proof before rendering. Follow the lecture's notation and requested method; DFA, NFA, and regular expressions describe exactly the regular languages.
+Pick a mathematically valid construction or proof first; render and test it second. Follow the lecture's notation and any method the user names. Machine diagrams come from `scripts/render_automaton.py`; grammar checks, parse trees, and conversions from `scripts/cfg_tools.py`. Both use only the Python standard library; run them from the repository root.
 
-## Task routing
+## Route the task
 
-Read only the references needed for the problem. Paths below are relative to this skill.
+Read only the references the problem needs (paths relative to this file).
 
 | Task | Reference |
 |---|---|
-| DFA design, state invariants, configurations, induction | [DFA formalism](references/dfa_formalism_and_proofs.md) |
-| Product DFA: union, intersection, difference, symmetric difference; complement | [Closure and products](references/closure_and_product_construction.md) |
-| NFA semantics, ε-closure, ε-union, concatenation, star, reversal, single final state | [NFAs and ε-transitions](references/nfa_and_epsilon_transitions.md) |
-| NFA → DFA, reachable subsets, equivalence proof | [Subset construction](references/subset_construction.md) |
-| Regex meaning, precedence, identities, regex → NFA → DFA, DFA → regex | [Regular expressions](references/regular_expressions.md) |
-| Pumping lemma, quantifiers, witnesses, closure-based nonregularity | [Pumping lemma](references/pumping_lemma_and_nonregularity.md) |
-| Guided practice, hints, answer checking, lecture exercise selection | [Practice](references/practice_workflow.md) |
-| Lecture sections, exercise numbers, notation and corrections | [Lecture context](references/lecture_context.md) |
-| JSON specs, dark-mode diagrams, interactive HTML/SVG | [Rendering](references/rendering_and_artifacts.md) |
+| DFA design, invariants, configurations, induction | [DFA formalism](references/dfa_formalism_and_proofs.md) |
+| Product DFA (∪, ∩, −, Δ), complement | [Closure and products](references/closure_and_product_construction.md) |
+| NFA semantics, ε-closure, ε-union/concat/star/reversal | [NFAs and ε](references/nfa_and_epsilon_transitions.md) |
+| NFA → DFA, reachable subsets | [Subset construction](references/subset_construction.md) |
+| Regex semantics, identities, regex ↔ automata | [Regular expressions](references/regular_expressions.md) |
+| Pumping lemma, closure-based nonregularity | [Pumping lemma](references/pumping_lemma_and_nonregularity.md) |
+| CFG design, derivations, parse trees, ambiguity, regular grammars ↔ NFAs, CFL closure | [Context-free grammars](references/context_free_grammars.md) |
+| PDA design, acceptance, CFL ∩ regular, PDA closure, CFG → PDA | [Pushdown automata](references/pushdown_automata.md) |
+| Practice, hints, checking a student's answer | [Practice](references/practice_workflow.md) |
+| Lecture page/exercise numbers, notation, known typos | [Lecture context](references/lecture_context.md) |
+| Spec schema, validation, layouts, linking artifacts | [Rendering](references/rendering_and_artifacts.md) |
 
-## Choose the method
+## Workflow
 
-1. State the alphabet, language, empty-string behavior, and requested representation. In these notes binary `+` means union, and ε is an empty string, never an input symbol.
-2. Check regularity before attempting a machine. An exercise titled “design an NFA” is not evidence that a language is regular. For a nonregular language, provide a proof instead of a fictitious automaton.
-3. For **ε-NFA union**, branch from a fresh start to disjoint copies of the components. For **concatenation**, link each first-component final to the second start. For **star**, use a fresh accepting start and final-to-start links. Preserve existing ε-edges. Read the NFA reference for precise accepting sets and reversal.
-4. For **product DFA problems**, run two complete DFAs over the same alphabet. Render both components and the product. Union can use either construction; follow a requested ε-NFA method without imposing a product DFA. When no method is specified, use ε-union for NFA inputs and product union for DFA inputs.
-5. For **complement**, determinize and complete first. Flip finals only in a complete DFA, relative to the stated alphabet.
-6. For **regex**, parse by parentheses → star → concatenation → union. Derive from the syntax tree, or use the lecture's $R_{ij}^{(k)}$ recurrence for DFA → regex. The renderer accepts machine JSON, not raw regex.
-7. For **nonregularity**, choose pumping or a closure reduction. Use the universal-decomposition argument in the pumping reference. A finite collection of experiments supports checking, not a proof.
+Copy this checklist into your working notes for any construction:
 
-## Deliver the requested solution
-
-For a complete machine construction, supply:
-
-1. State intuition and invariant/reachable-prefix meaning for each state. NFA predicates may overlap.
-2. A generated interactive diagram with tested inputs.
-3. The quintuple $(Q,Σ,δ,s,F)$.
-4. A complete transition table: scalar targets for DFA; sets, including ∅ and an ε column, for ε-NFA.
-5. Configuration traces: an accepting witness path and a rejecting all-branches/set trace for NFA; the unique trace for DFA. Include accepted and rejected examples when those classes exist. Do not invent a rejected string for $Σ^*$ or an accepted string for ∅.
-
-Give soundness and completeness when proving a construction. For regex-only questions, provide the expression, semantics, derivation, and relevant checks; generate a machine when requested or needed for conversion. For pumping proofs, provide the lemma instantiation, witness, arbitrary split, pumping choice, and contradiction. A quintuple and recognizing simulator are inapplicable to a nonregular language.
-
-For guided practice or hint-only requests, use the practice reference and reveal only the requested amount. Full artifact generation applies when revealing the complete machine solution, not when posing an exercise or checking one proof step.
-
-## Rendering and verification
-
-Run from the repository root:
-
-```bash
-python scripts/render_automaton.py --spec specs/<problem>.json --out artifacts/<problem>.html --svg artifacts/<problem>.svg
-python scripts/test_pipeline.py
+```
+- [ ] 1. Restate Σ, the language, ε behaviour, and the requested representation/method
+- [ ] 2. Classify: regular? context-free? neither? (decide before building anything)
+- [ ] 3. Construct, following the requested method and the reference's rules
+- [ ] 4. Encode: machine → specs/<name>.json, grammar → specs/<name>.cfg
+- [ ] 5. Verify: independent test cases / cfg_tools compare; fix and repeat until clean
+- [ ] 6. Render; confirm exit code 0; then present in the matching solution format
 ```
 
-Keep the academic dark canvas, serif labels, white state outlines, double-circle finals, and floating start arrow. Use unique safe IDs with separate mathematical labels. Put ε on an edge, excluding it from `alphabet`; an empty simulator input is `""`.
+**Classify first.** An exercise titled "design an NFA/PDA" is not evidence the language fits that model. Nonregular → pumping or closure proof, no finite automaton. Not context-free (e.g. two independent unbounded equalities such as $a^nb^nc^n$) → explain why no PDA/CFG exists; the CFL notes state but do not prove such facts, so label the argument as an extension.
 
-For binary closure constructions, render the two components and combined machine using the chosen method. For a unary construction, show the original and result when useful for explaining the transformation. Verify ε, boundary cases, and representative accepted/rejected strings before linking generated artifacts. Use absolute local Markdown links in Codex; use relative repository links in portable documentation.
+**Respect the requested method.** Union may be a product DFA or a fresh-start ε-NFA; use whichever is asked (default: product for DFA inputs, ε-union for NFA inputs). Grammar design may use closure decomposition or a direct grammar. CFG → PDA uses the lecture's three-state construction unless told otherwise.
 
-Existing renderer examples are in `scripts/examples/`, including union, concatenation with ε, star with an incoming start edge, reversal preserving ε, and a compositional regex NFA. These are machine fixtures, not a regex parser or automatic converter.
+**Verify, then render.** The renderer refuses invalid specs (exit 2): non-total or nondeterministic DFAs, ε in the alphabet, undeclared stack symbols, or a `test_case` the machine disagrees with. Write test cases from the problem statement, never from the machine you built. For grammars, `compare` against an independent predicate. Finite agreement is evidence, not proof; the written argument still carries correctness.
 
-## Common mistakes
+```bash
+python scripts/render_automaton.py --spec specs/<name>.json --out artifacts/<name>.html --svg artifacts/<name>.svg
+python scripts/cfg_tools.py compare --grammar specs/<name>.cfg --predicate "<python expr in w>" --max-len 8
+python scripts/cfg_tools.py derive --grammar specs/<name>.cfg --input <w> --out artifacts/<name>_tree.html
+python scripts/cfg_tools.py to-pda --grammar specs/<name>.cfg --out specs/<name>_pda.json
+python scripts/test_pipeline.py    # after changing scripts or fixtures
+```
 
-- Disjointly rename component states before joining machines; repeated `q0` labels must not merge states.
-- NFA rejection requires exhausting all reachable states, not one failing branch.
-- ε-closure includes its seeds, handles cycles, and applies initially and after each consumed symbol.
-- Unreachable-state removal and minimization are distinct operations.
-- Pumping proves nonregularity by violating a necessary condition; it cannot certify regularity.
+Other subcommands: `check` (validate/classify, useless variables, cycles), `generate`, `ambiguity`, `to-nfa` (right-regular grammar → NFA), `from-nfa` (NFA/DFA → grammar). Run any script with `--help` for options.
+
+## Solution formats
+
+**Finite automaton** (complete construction):
+1. State meanings/invariants (NFA predicates may overlap).
+2. Generated interactive diagram, tested.
+3. Quintuple $(Q,\Sigma,\delta,s,F)$.
+4. Complete transition table — scalar targets for a DFA; sets (∅ allowed) and an ε column for an ε-NFA.
+5. Configuration traces: the unique DFA run; for an NFA one accepting witness and an active-set (all-branches) trace for a rejection. Show accepted and rejected strings where both exist.
+
+**PDA**: what the stack stores and what each state means; diagram; 6-tuple with the acceptance convention (lecture: final state **and** empty stack); transition table over (state, $\Sigma_\varepsilon$, $\Gamma_\varepsilon$) with set-valued entries; an accepting configuration trace with stacks shown and an all-branches argument for a rejection.
+
+**CFG**: decomposition idea; quadruple and rules; meaning of each variable; leftmost derivation and parse tree for a member; soundness and completeness argument at the depth requested; the `compare` evidence.
+
+**Proofs** (nonregularity, ambiguity, closure, construction correctness): the lemma or construction instantiated with quantifiers in order, the witness, the arbitrary decomposition or both directions, and the contradiction or invariant. No simulator is needed for a proof or a regex-only answer.
+
+For binary constructions render both inputs and the combined machine; for unary transformations show original and result when it helps. Link only artifacts that exist (absolute paths in a local session, relative paths in repository docs) and give one line on the simulator controls.
+
+**Practice/hints**: follow the practice reference — one exercise at a time, wait for the attempt, reveal only the requested level of help.
+
+## Guardrails
+
+- Rename component states/variables disjointly before combining; keep old ε-edges and rules.
+- DFA transitions are total: route dead prefixes to an explicit trap with all-symbol self-loops. Complement only a complete DFA over the stated alphabet.
+- ε-closure includes its seeds, handles cycles, and is applied initially and after every symbol.
+- NFA/PDA rejection requires every branch to fail; one failing branch proves nothing.
+- PDAs have no emptiness test: push a bottom marker. Stacks are written top first.
+- CFLs are not closed under intersection or complement; CFL ∩ regular is a CFL.
+- Two parse trees (or leftmost derivations) for one string prove ambiguity; finite search never proves unambiguity.
+- Unreachable-state removal ≠ minimization; the pumping lemma never proves regularity.
+- Source exercises are a menu, not a to-do list; never work through them unprompted.

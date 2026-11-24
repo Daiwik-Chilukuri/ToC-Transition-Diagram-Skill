@@ -1,0 +1,114 @@
+{
+  "name": "sigma_plus",
+  "type": "dfa",
+  "title": "Exercise 1.1.15: DFA for Σ⁺ (All Non-Empty Strings)",
+  "subtitle": "Language L = Σ⁺ = {w ∈ Σ* : |w| ≥ 1} over Σ = {0, 1}",
+  "sample_input": "101",
+  "alphabet": [
+    "0",
+    "1"
+  ],
+  "width": 720,
+  "height": 340,
+  "states": [
+    {
+      "id": "q0",
+      "label": "q0",
+      "x": 250,
+      "y": 190,
+      "is_start": true,
+      "is_accept": false
+    },
+    {
+      "id": "q1",
+      "label": "q1",
+      "x": 490,
+      "y": 190,
+      "is_start": false,
+      "is_accept": true
+    }
+  ],
+  "transitions": [
+    {
+      "from": "q0",
+      "to": "q1",
+      "symbols": [
+        "0",
+        "1"
+      ],
+      "curve": 0,
+      "label_offset": -18
+    },
+    {
+      "from": "q1",
+      "to": "q1",
+      "symbols": [
+        "0",
+        "1"
+      ],
+      "loop": "top"
+    }
+  ],
+  "test_cases": [
+    {
+      "input": "",
+      "expected": false
+    },
+    {
+      "input": "0",
+      "expected": true
+    },
+    {
+      "input": "1",
+      "expected": true
+    },
+    {
+      "input": "00",
+      "expected": true
+    },
+    {
+      "input": "01",
+      "expected": true
+    },
+    {
+      "input": "10",
+      "expected": true
+    },
+    {
+      "input": "11",
+      "expected": true
+    },
+    {
+      "input": "000",
+      "expected": true
+    },
+    {
+      "input": "001",
+      "expected": true
+    },
+    {
+      "input": "010",
+      "expected": true
+    },
+    {
+      "input": "011",
+      "expected": true
+    },
+    {
+      "input": "100",
+      "expected": true
+    },
+    {
+      "input": "101",
+      "expected": true
+    },
+    {
+      "input": "110",
+      "expected": true
+    },
+    {
+      "input": "111",
+      "expected": true
+    }
+  ]
+}
