@@ -1,0 +1,124 @@
+{
+ "name": "tm_SH_L",
+ "type": "tm",
+ "mode": "compute",
+ "title": "SH_L: shift left by one square",
+ "language": "\\#\\#\\omega\\underline{\\#} \\xrightarrow{SH_L} \\#\\omega\\underline{\\#}",
+ "alphabet": "ab",
+ "tape_alphabet": "ab#",
+ "start": "q0",
+ "halt": [
+  "q8"
+ ],
+ "delta": {
+  "q0": [
+   "a,b,# -> L q1"
+  ],
+  "q1": [
+   "a,b -> L q1",
+   "# -> S q2"
+  ],
+  "q2": [
+   "a,b,# -> R q3"
+  ],
+  "q3": [
+   "a -> #,L q4",
+   "b -> #,L q6",
+   "# -> L q8"
+  ],
+  "q4": [
+   "a,b -> L q4",
+   "# -> a,R q5"
+  ],
+  "q5": [
+   "a,b,# -> R q3"
+  ],
+  "q6": [
+   "a,b -> L q6",
+   "# -> b,R q7"
+  ],
+  "q7": [
+   "a,b,# -> R q3"
+  ]
+ },
+ "tests": {
+  "configs": {
+   "": "#[#]",
+   "a": "#a[#]",
+   "b": "#b[#]",
+   "aa": "#aa[#]",
+   "ab": "#ab[#]",
+   "ba": "#ba[#]",
+   "bb": "#bb[#]",
+   "aaa": "#aaa[#]",
+   "aab": "#aab[#]",
+   "aba": "#aba[#]",
+   "abb": "#abb[#]",
+   "baa": "#baa[#]",
+   "bab": "#bab[#]",
+   "bba": "#bba[#]",
+   "bbb": "#bbb[#]",
+   "aaaa": "#aaaa[#]",
+   "aaab": "#aaab[#]",
+   "aaba": "#aaba[#]",
+   "aabb": "#aabb[#]",
+   "abaa": "#abaa[#]",
+   "abab": "#abab[#]",
+   "abba": "#abba[#]",
+   "abbb": "#abbb[#]",
+   "baaa": "#baaa[#]",
+   "baab": "#baab[#]",
+   "baba": "#baba[#]",
+   "babb": "#babb[#]",
+   "bbaa": "#bbaa[#]",
+   "bbab": "#bbab[#]",
+   "bbba": "#bbba[#]",
+   "bbbb": "#bbbb[#]"
+  }
+ },
+ "start_tape": "##{w}#",
+ "start_head": "last",
+ "layout": {
+  "q0": [
+   0,
+   0
+  ],
+  "q1": [
+   170,
+   0
+  ],
+  "q2": [
+   340,
+   0
+  ],
+  "q3": [
+   340,
+   160
+  ],
+  "q4": [
+   170,
+   160
+  ],
+  "q5": [
+   170,
+   320
+  ],
+  "q6": [
+   510,
+   160
+  ],
+  "q7": [
+   510,
+   320
+  ],
+  "q8": [
+   340,
+   320
+  ]
+ },
+ "loops": {
+  "q1": "top",
+  "q4": "left",
+  "q6": "right"
+ }
+}

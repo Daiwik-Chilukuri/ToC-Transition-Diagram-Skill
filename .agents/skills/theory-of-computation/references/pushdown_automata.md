@@ -39,7 +39,7 @@ There is no "is the stack empty?" test. Push a bottom marker $\$$ first; seeing 
 - **Ignore a block**: a loop $x,\varepsilon\to\varepsilon$ skips symbols that the chosen branch does not count.
 - **Inequality**: match the common part, then require at least one surplus symbol before or after popping $\$$.
 - **Equal counts in any order** ($\#_a=\#_b$): stack holds the surplus symbol; push on same, pop on opposite.
-- **Nonregular ≠ non-CFL**: before building, check whether the language needs two independent unbounded comparisons (e.g. $a^nb^nc^n$); then no PDA exists, and only a proof is appropriate.
+- **Nonregular ≠ non-CFL**: before building, check whether the language needs two independent unbounded comparisons (e.g. $a^nb^nc^n$). If so, no PDA exists; prove it with the [CFL pumping lemma](cfl_pumping_lemma.md), and offer a Turing machine if a machine is wanted ([TMs](turing_machines.md) §5).
 
 ## 4. Lecture machines 
 

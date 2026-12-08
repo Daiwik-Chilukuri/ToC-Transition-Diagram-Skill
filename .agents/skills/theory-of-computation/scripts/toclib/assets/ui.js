@@ -53,7 +53,7 @@ const $ = id => document.getElementById(id);
 let input = "", frames = [], timer = null;
 
 function current() { return frames[frames.length - 1]; }
-function finished(f) { return f.pos >= input.length || frameDead(f); }
+function finished(f) { return SPEC.kind === "tm" ? f.status !== null : (f.pos >= input.length || frameDead(f)); }
 function stop() { if (timer) { clearInterval(timer); timer = null; $("play").textContent = "Run"; } }
 
 function mathItem(tex, plain, cls) {
@@ -65,11 +65,60 @@ function mathItem(tex, plain, cls) {
   return li;
 }
 
+function tmConfigTex(c) {
+  let last = 0;
+  c.tape.forEach((x, i) => { if (x !== SPEC.blank) last = i; });
+  const end = Math.max(last, c.head), cells = [];
+  for (let i = 0; i <= end; i++) { const t = wordTex(c.tape[i] === undefined ? SPEC.blank : c.tape[i]); cells.push(i === c.head ? "\\underline{" + t + "}" : t); }
+  return "(" + SPEC.tex[c.state] + ",\\ " + cells.join("") + ")";
+}
+function tmConfigPlain(c) {
+  let last = 0;
+  c.tape.forEach((x, i) => { if (x !== SPEC.blank) last = i; });
+  let s = "";
+  for (let i = 0; i <= Math.max(last, c.head); i++) { const x = c.tape[i] === undefined ? SPEC.blank : c.tape[i]; s += i === c.head ? "[" + x + "]" : x; }
+  return "(" + SPEC.label[c.state] + ", " + s + ")";
+}
+function drawTM(f) {
+  const tape = $("tape");
+  tape.innerHTML = "";
+  const n = Math.max(f.tape.length, f.head + 1) + 2;
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement("span");
+    c.className = "cell" + (i === f.head ? " head" : "") + ((f.tape[i] === undefined || f.tape[i] === SPEC.blank) ? " read" : "");
+    c.textContent = f.tape[i] === undefined ? SPEC.blank : f.tape[i];
+    tape.appendChild(c);
+  }
+  const list = $("trace");
+  list.innerHTML = "";
+  const from = Math.max(0, frames.length - 14);
+  if (from > 0) list.appendChild(mathItem("\\cdots", "…", "meta"));
+  frames.slice(from).forEach((fr, i) => list.appendChild(mathItem(tmConfigTex(fr), tmConfigPlain(fr), from + i === frames.length - 1 ? "now" : "")));
+  const verdict = $("verdict");
+  verdict.className = "verdict";
+  if (!f.status) { verdict.textContent = "Step " + f.steps + ": in state " + SPEC.label[f.state] + "."; return; }
+  const msg = {
+    accept: ["ok", "Accepted.", "Halted in " + SPEC.label[f.state] + " after " + f.steps + " steps."],
+    reject: ["bad", "Rejected.", "Halted in " + SPEC.label[f.state] + " after " + f.steps + " steps."],
+    halt: ["ok", "Halted.", ""],
+    stuck: ["bad", "Rejected (no move).", "δ is undefined here; the lecture's δ is total, so this is an implicit reject."],
+    loop: ["bad", "Loops forever.", "A configuration repeated, so the machine never halts on this input."],
+    limit: ["bad", "No halt yet.", "Stopped after " + f.steps + " steps; the machine may loop."],
+  }[f.status];
+  verdict.classList.add(msg[0]);
+  verdict.innerHTML = "<strong>" + msg[1] + "</strong> " + msg[2];
+  if (f.status === "halt") {
+    const out = tmOutput(f);
+    verdict.innerHTML += out === null ? "Tape is not of the form #y#̲, so the output is undefined." : "Output: <code>" + (out || "ε") + "</code> after " + f.steps + " steps.";
+  }
+}
+
 function draw() {
   const f = current();
   document.querySelectorAll(".node").forEach(el => el.classList.remove("active"));
   for (const q of frameStates(f)) { const el = document.querySelector('.node[data-state="' + CSS.escape(q) + '"]'); if (el) el.classList.add("active"); }
 
+  if (SPEC.kind === "tm") return drawTM(f);
   const tape = $("tape");
   tape.innerHTML = "";
   const cells = input.length ? Array.from(input) : ["ε"];
@@ -139,7 +188,7 @@ function play() {
   if (timer) return stop();
   if (finished(current())) reset();
   $("play").textContent = "Pause";
-  timer = setInterval(() => { if (!step()) stop(); }, 650);
+  timer = setInterval(() => { if (!step()) stop(); }, SPEC.kind === "tm" ? 160 : 650);
 }
 
 function init() {

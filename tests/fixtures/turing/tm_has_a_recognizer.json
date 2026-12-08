@@ -1,0 +1,116 @@
+{
+ "name": "tm_has_a_recognizer",
+ "type": "tm",
+ "mode": "decide",
+ "title": "Recognizes (but does not decide) 'contains an a' (p. 21)",
+ "language": "\\{\\, w : w \\text{ contains an } a \\,\\}",
+ "alphabet": "ab",
+ "tape_alphabet": "ab#",
+ "start": "q0",
+ "accept_state": "qacc",
+ "reject_state": "qrej",
+ "labels": {
+  "qacc": "q_acc",
+  "qrej": "q_rej"
+ },
+ "step_limit": 200,
+ "delta": {
+  "q0": [
+   "# -> R q1"
+  ],
+  "q1": [
+   "b,# -> R q1",
+   "a -> R qacc"
+  ]
+ },
+ "layout": {
+  "q0": [
+   0,
+   0
+  ],
+  "q1": [
+   170,
+   0
+  ],
+  "qacc": [
+   340,
+   0
+  ],
+  "qrej": [
+   170,
+   150
+  ]
+ },
+ "loops": {
+  "q1": "top"
+ },
+ "tests": {
+  "accept": [
+   "a",
+   "aa",
+   "ab",
+   "ba",
+   "aaa",
+   "aab",
+   "aba",
+   "abb",
+   "baa",
+   "bab",
+   "bba",
+   "aaaa",
+   "aaab",
+   "aaba",
+   "aabb",
+   "abaa",
+   "abab",
+   "abba",
+   "abbb",
+   "baaa",
+   "baab",
+   "baba",
+   "babb",
+   "bbaa",
+   "bbab",
+   "bbba",
+   "aaaaa",
+   "aaaab",
+   "aaaba",
+   "aaabb",
+   "aabaa",
+   "aabab",
+   "aabba",
+   "aabbb",
+   "abaaa",
+   "abaab",
+   "ababa",
+   "ababb",
+   "abbaa",
+   "abbab",
+   "abbba",
+   "abbbb",
+   "baaaa",
+   "baaab",
+   "baaba",
+   "baabb",
+   "babaa",
+   "babab",
+   "babba",
+   "babbb",
+   "bbaaa",
+   "bbaab",
+   "bbaba",
+   "bbabb",
+   "bbbaa",
+   "bbbab",
+   "bbbba"
+  ],
+  "loop": [
+   "",
+   "b",
+   "bb",
+   "bbb",
+   "bbbb",
+   "bbbbb"
+  ]
+ }
+}

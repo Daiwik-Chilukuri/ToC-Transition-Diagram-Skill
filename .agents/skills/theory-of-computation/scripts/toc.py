@@ -2,7 +2,7 @@
 """
 toc.py — one command line for automata and grammars (Python standard library only).
 
-Machines (DFA / NFA / ε-NFA / PDA spec in JSON):
+Machines (DFA / NFA / ε-NFA / PDA / Turing machine spec in JSON):
   render SPEC [--trace W ...]   validate, run the spec's tests, write SPEC-dir/<name>.html + .svg,
                                 and print a Markdown report (tuple, δ-table, traces) ready to paste
   trace  SPEC W [W ...]         print configuration traces only (no files)
@@ -16,6 +16,10 @@ Grammars (text "S -> 0S1 | ε" per line, or --text "S -> aSb | ε; ...", or JSON
   cfg-to-pda Theorem 1.5.3 (writes a renderable PDA spec)
   cfg-to-nfa Lemma 1.2.3   (right-regular grammar → NFA spec)
   fa-to-cfg  Lemma 1.2.2   (DFA/NFA spec → right-regular grammar)
+
+Proof support:
+  pump       check a pumping-lemma witness against every decomposition for one k
+             (--cfl for the CFL lemma uvxyz; default is the regular lemma xyz)
 
 Exit codes: 0 ok · 1 a check found a problem (mismatch, ambiguity, non-member) · 2 invalid input.
 """
@@ -55,7 +59,7 @@ def load_machine(path, check=True):
             raise SystemExit(fail(f"{path} is invalid:\n" + "\n".join(f"  - {p}" for p in problems)))
         bad = failing_tests(m)
         if bad:
-            lines = [f"  - '{w or EPS}': expected {'accept' if e else 'reject'}, machine does the opposite" for w, e in bad[:12]]
+            lines = [f"  - '{w or EPS}': expected {exp}, got {got}" for w, exp, got in bad[:12]]
             raise SystemExit(fail(f"{path}: {len(bad)} test(s) disagree with the machine:\n" + "\n".join(lines)))
     return m
 
@@ -81,8 +85,11 @@ def cmd_render(a):
         from toclib import diagram
         files.append(write(os.path.join(out_dir, m.name + ".svg"), diagram.render(m)))
     print(page.markdown(m, words, files))
-    if m.tests:
-        print(f"\nChecked {len(m.tests)} test strings: all agree.", file=sys.stderr)
+    n = len(m.tests) + len(m.loop_tests) + len(m.output_tests) + len(getattr(m, 'config_tests', {}))
+    if n:
+        print(f"\nChecked {n} tests: all agree.", file=sys.stderr)
+    for w in m.warnings:
+        print(f"Warning: {w}", file=sys.stderr)
     return 0
 
 
@@ -95,6 +102,8 @@ def cmd_trace(a):
         w = "" if is_eps(w) else w
         t = trace(m, w)
         print(f"{w or EPS}: {t['text'] or ''}{' — ' if t['text'] else ''}{t['note']}")
+    for w in m.warnings:
+        print(f"Warning: {w}", file=sys.stderr)
     return 0
 
 
@@ -239,6 +248,48 @@ def cmd_fa_to_cfg(a):
     return 0
 
 
+def cmd_pump(a):
+    """Adversary check for a pumping-lemma witness at one fixed pumping length k."""
+    pred = eval(f"lambda w: ({a.predicate})")  # local, user-written language definition
+    w, k = a.word, a.k
+    if not pred(w):
+        return fail(f"'{w}' is not in L, so it cannot be a pumping witness", 1)
+    if len(w) < k:
+        return fail(f"|w| = {len(w)} < k = {k}: the lemma says nothing about w", 1)
+    pumps = [int(i) for i in a.i.split(",")]
+    survivors, checked = [], 0
+    n = len(w)
+    if a.cfl:   # w = u v x y z, |vxy| <= k, vy != ε
+        for s in range(n + 1):
+            for lv in range(0, min(k, n - s) + 1):
+                for lx in range(0, min(k - lv, n - s - lv) + 1):
+                    for ly in range(0, min(k - lv - lx, n - s - lv - lx) + 1):
+                        if lv + ly == 0:
+                            continue
+                        u, v, x = w[:s], w[s:s + lv], w[s + lv:s + lv + lx]
+                        y, z = w[s + lv + lx:s + lv + lx + ly], w[s + lv + lx + ly:]
+                        checked += 1
+                        if all(pred(u + v * i + x + y * i + z) for i in pumps):
+                            survivors.append(f"u={u or EPS} v={v or EPS} x={x or EPS} y={y or EPS} z={z or EPS}")
+    else:       # w = x y z, |xy| <= k, y != ε
+        for lx in range(0, k):
+            for ly in range(1, k - lx + 1):
+                x, y, z = w[:lx], w[lx:lx + ly], w[lx + ly:]
+                checked += 1
+                if all(pred(x + y * i + z) for i in pumps):
+                    survivors.append(f"x={x or EPS} y={y} z={z or EPS}")
+    lemma = "CFL (uvxyz)" if a.cfl else "regular (xyz)"
+    if survivors:
+        print(f"{len(survivors)} of {checked} {lemma} decompositions survive pumping with i ∈ {{{a.i}}}, e.g.:")
+        for sv in survivors[:8]:
+            print("  " + sv)
+        print("This w (or this choice of i) does not give a contradiction; pick a different witness.")
+        return 1
+    print(f"Every one of the {checked} {lemma} decompositions of '{w}' with k = {k} leaves L for some i ∈ {{{a.i}}}.")
+    print("This checks one k; the written proof must handle an arbitrary k with the same case analysis.")
+    return 0
+
+
 # -----------------------------------------------------------------------------
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="toc.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -300,6 +351,14 @@ def main(argv=None):
         p.add_argument("--out", required=True)
         p.add_argument("--test-len", type=int, default=5)
         p.set_defaults(fn=fn)
+
+    p = sub.add_parser("pump", help="check a pumping-lemma witness against every decomposition for one k")
+    p.add_argument("--predicate", required=True, help="the language, as a python expression in w")
+    p.add_argument("--word", required=True, help="the witness string (built from k)")
+    p.add_argument("--k", type=int, required=True, help="pumping length to test")
+    p.add_argument("--cfl", action="store_true", help="use the CFL lemma (uvxyz) instead of the regular one (xyz)")
+    p.add_argument("--i", default="0,2", help="pump exponents to try (default 0,2)")
+    p.set_defaults(fn=cmd_pump)
 
     p = sub.add_parser("fa-to-cfg", help="DFA/NFA spec → right-regular grammar (Lemma 1.2.2)")
     p.add_argument("spec")

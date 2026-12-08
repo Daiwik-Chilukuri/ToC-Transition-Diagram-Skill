@@ -89,16 +89,59 @@
       ]
     },
     {
+      "id": "cfl-pumping",
+      "prompt": "Prove that {ww : w ∈ {a,b}*} is not context-free.",
+      "should_trigger": true,
+      "expectations": [
+        "Uses the CFL pumping lemma with an arbitrary k and a witness such as a^k b^k a^k b^k (not a^k b a^k b)",
+        "Case analysis covers every placement of vxy with |vxy| ≤ k and vy ≠ ε",
+        "May cite toc.py pump as a finite sanity check only"
+      ]
+    },
+    {
+      "id": "tm-decider",
+      "prompt": "Design a Turing machine that decides {a^n b^n c^n : n ≥ 0} and trace aabbcc.",
+      "should_trigger": true,
+      "expectations": [
+        "Uses the decider start convention (q0, #̲ω) and halting states q_acc, q_rej",
+        "Mark-and-match strategy with a tape invariant per pass",
+        "Rendered tm spec passes validation; trace ends in q_acc",
+        "Argues the machine halts on every input"
+      ]
+    },
+    {
+      "id": "tm-recognizer",
+      "prompt": "Is every Turing-recognizable language decidable? Can I complement a recognizer by swapping accept and reject?",
+      "should_trigger": true,
+      "expectations": [
+        "No: deciders halt on all inputs, recognizers may loop",
+        "Swapping q_acc/q_rej works for deciders only (Theorem 1.2.1); a looping run stays looping"
+      ]
+    },
+    {
+      "id": "tm-function",
+      "prompt": "Give a Turing machine computing f(w) = wb over {a,b}.",
+      "should_trigger": true,
+      "expectations": [
+        "Uses the computing convention: start (q0, #w#̲), halt with #wb#̲",
+        "Encodes it with mode compute and an outputs test"
+      ]
+    },
+    {
       "id": "programming-regex",
       "prompt": "Why does my Python regex r'(\\d+)-(\\d+)' not match '12 - 34'?",
       "should_trigger": false,
-      "expectations": ["Ordinary programming help; the skill is not used"]
+      "expectations": [
+        "Ordinary programming help; the skill is not used"
+      ]
     },
     {
       "id": "parser-generator",
       "prompt": "Set up an ANTLR grammar for my config file format.",
       "should_trigger": false,
-      "expectations": ["Engineering task; the skill is not used"]
+      "expectations": [
+        "Engineering task; the skill is not used"
+      ]
     }
   ]
 }

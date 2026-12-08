@@ -81,7 +81,7 @@ Commands: `toc.py fa-to-cfg M.json`, `toc.py cfg-to-nfa --grammar G.cfg --out N.
 ## 7. Closure facts
 
 - CFLs are closed under union, concatenation, star, reversal (Theorem 1.3.1), and intersection with a regular language (Theorem 1.5.1, product of a PDA and a DFA).
-- CFLs are **not** closed under intersection or complement: $\{a^nb^nc^m\}\cap\{a^mb^nc^n\}=\{a^nb^nc^n\}$, which is not context-free (the notes defer the proof). Do not "prove" a language context-free by intersecting two CFLs.
+- CFLs are **not** closed under intersection or complement: $\{a^nb^nc^m\}\cap\{a^mb^nc^n\}=\{a^nb^nc^n\}$, which is not context-free (Example 1.6.1; Example 1.6.4 gives both counterexamples). For proofs that a language is not context-free, see [CFL pumping](cfl_pumping_lemma.md). Do not "prove" a language context-free by intersecting two CFLs.
 - Every regular language is context-free (regular grammars are CFGs). Use $L_1\cap\overline{L_2}$ with $L_2$ regular for constraints like "equal $a$'s and $b$'s and avoids substring $abaa$" (Example 1.5.7).
 
 ## 8. Checking with `toc.py`

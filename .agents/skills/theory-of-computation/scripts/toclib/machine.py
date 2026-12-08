@@ -7,6 +7,7 @@ EPS = "ε"
 EPSILON_SPELLINGS = {"\\epsilon", "epsilon", "eps", "\\varepsilon", "varepsilon", "ε", "ϵ", "λ", ""}
 TYPE_ALIASES = {
     "dfa": "dfa", "product_dfa": "dfa", "nfa": "nfa", "epsilon_nfa": "nfa", "enfa": "nfa", "ε-nfa": "nfa", "pda": "pda",
+    "tm": "tm", "turing": "tm",
 }
 PDA_ACCEPTANCE = ("final_and_empty", "final_state", "empty_stack")
 
@@ -117,7 +118,7 @@ def word_tex(word):
 # Model
 # -----------------------------------------------------------------------------
 class Machine:
-    """Normalized DFA / NFA / PDA."""
+    """Normalized DFA / NFA / PDA / Turing machine."""
 
     def __init__(self):
         self.name = "machine"
@@ -145,6 +146,15 @@ class Machine:
         self.sample_input = None
         self.size = None           # optional (width, height)
         self.problems = []         # load-time problems reported by validate()
+        self.warnings = []         # non-fatal findings (e.g. partial TM δ)
+        # Turing machines (see tm.py)
+        self.mode = "decide"
+        self.blank = "#"
+        self.tape_alphabet = []
+        self.tm = {}
+        self.halting = set()
+        self.loop_tests = []
+        self.output_tests = {}
 
     @property
     def has_epsilon(self):
@@ -154,6 +164,8 @@ class Machine:
     def kind_name(self):
         if self.kind == "pda":
             return "Pushdown automaton"
+        if self.kind == "tm":
+            return "Turing machine (decider)" if self.mode == "decide" else "Turing machine (computing a function)"
         if self.kind == "dfa":
             return "Product DFA" if self.type == "product_dfa" else "Deterministic finite automaton"
         return "ε-NFA" if self.has_epsilon else "Nondeterministic finite automaton"
@@ -167,6 +179,9 @@ class Machine:
     def edges(self):
         """Group transitions by (from, to) for drawing: [(from, to, [label lines])]."""
         groups = {}
+        if self.kind == "tm":
+            from .tm import edge_lines
+            return edge_lines(self)
         if self.kind == "pda":
             for r in self.rules:
                 groups.setdefault((r["from"], r["to"]), []).append(rule_text(r))
@@ -222,7 +237,7 @@ def from_dict(d, name=None):
     m.name = d.get("name") or name or "machine"
     m.type = str(d.get("type", "dfa")).lower()
     if m.type not in TYPE_ALIASES:
-        raise SpecError(f"unknown type '{m.type}'; use dfa, nfa, or pda")
+        raise SpecError(f"unknown type '{m.type}'; use dfa, nfa, pda, or tm")
     m.kind = TYPE_ALIASES[m.type]
     m.title = d.get("title", "")
     m.language = d.get("language", "")          # TeX
@@ -272,8 +287,9 @@ def from_dict(d, name=None):
     if len(starts) != 1:
         p.append(f"exactly one start state is required (found {len(starts)}: {starts})")
     m.start = starts[0] if starts else (m.states[0] if m.states else None)
-    for q in d.get("accept", []):
-        m.accept.add(str(q))
+    if m.kind != "tm":
+        for q in d.get("accept", []):
+            m.accept.add(str(q))
     m.labels.update({str(k): str(v) for k, v in d.get("labels", {}).items()})
     m.notes.update({str(k): str(v) for k, v in d.get("notes", {}).items()})
     for k, v in d.get("layout", {}).items():
@@ -284,7 +300,11 @@ def from_dict(d, name=None):
             m.states.append(q)
 
     # --- transitions --------------------------------------------------------
-    if "delta" in d:
+    if m.kind == "tm":
+        from .tm import parse
+        add_state(m.start)
+        parse(m, d)
+    elif "delta" in d:
         add_state(m.start)
         for src, row in d["delta"].items():
             add_state(src)
@@ -393,7 +413,10 @@ def validate(m):
     if m.start not in states:
         errs.append(f"start state '{m.start}' is not a state")
 
-    if m.kind == "pda":
+    if m.kind == "tm":
+        from .tm import validate as validate_tm
+        errs += validate_tm(m)
+    elif m.kind == "pda":
         if not m.stack_alphabet:
             errs.append("a PDA needs a stack_alphabet")
         if m.acceptance not in PDA_ACCEPTANCE:

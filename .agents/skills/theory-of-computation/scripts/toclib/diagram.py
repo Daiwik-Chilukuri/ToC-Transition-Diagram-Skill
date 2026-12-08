@@ -105,17 +105,14 @@ def render(m):
             minx, maxx = min(minx, x - text_w / 2 - 10), max(maxx, x + text_w / 2 + 10)
     if m.size:
         maxx, maxy = max(maxx, minx + m.size[0]), max(maxy, miny + m.size[1])
-    w, h = maxx - minx, maxy - miny
+    box = [minx, miny, maxx, maxy]
     cx_all, cy_all = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
 
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{minx:.0f} {miny:.0f} {w:.0f} {h:.0f}" '
-           f'width="{w:.0f}" height="{h:.0f}" style="max-width:{1.45 * w:.0f}px" class="diagram" role="img" aria-label="{html.escape(m.kind_name)} state diagram">',
-           "<defs>",
-           '<marker id="arrow" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="9" markerHeight="7.5" orient="auto-start-reverse">'
-           '<path d="M0,0.8 L12,5 L0,9.2 L3.2,5 z" fill="var(--ink, #ebe7de)"/></marker>',
-           f"<style>{STYLE}</style>", "</defs>",
-           f'<rect class="bg" x="{minx:.0f}" y="{miny:.0f}" width="{w:.0f}" height="{h:.0f}"/>']
+    def extend(x, y, dx=0, dy=0):
+        box[0], box[1] = min(box[0], x - dx), min(box[1], y - dy)
+        box[2], box[3] = max(box[2], x + dx), max(box[3], y + dy)
 
+    out = []
     pairs = {(a, b) for a, b, _ in edges}
     loop_side = {a: m.edge_style.get((a, a), {}).get("loop") or ("top" if m.pos[a][1] <= cy_all else "bottom")
                  for a, b, _ in edges if a == b and a in m.pos}
@@ -197,6 +194,8 @@ def render(m):
             sign = 1 if curve >= 0 else -1
             off = style.get("label_offset", 13) + extra
             lx, ly = mx + nx * sign * off, my + ny * sign * off
+            extend(mx, my, 8, 8)
+            extend(lx, ly, 4.5 * max(len(t) for t in lines) + 8, LINE * len(lines) / 2 + 8)
             out.append(f'  <path class="edge" marker-end="url(#arrow)" d="M{p1[0]:.1f},{p1[1]:.1f} Q{cx:.1f},{cy:.1f} {p2[0]:.1f},{p2[1]:.1f}"/>')
         out.append(_text(lx, ly, lines))
 
@@ -209,9 +208,17 @@ def render(m):
         if q == m.start:
             out.append(f'    <path class="edge" marker-end="url(#arrow)" d="M{x - r - 38:.1f},{y:.1f} L{x - r - 1.5:.1f},{y:.1f}"/>')
         out.append(f'    <circle class="st" cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}"/>')
-        if q in m.accept:
+        if q in m.accept and not (m.kind == "tm" and m.mode == "decide"):
             out.append(f'    <circle class="st-in" cx="{x:.1f}" cy="{y:.1f}" r="{r - 4.5:.1f}"/>')
         out.append(f'    <text class="st-lbl" x="{x:.1f}" y="{y:.1f}">{_state_spans(m.label(q))}</text>')
         out.append("  </g>")
-    out.append("</svg>")
-    return "\n".join(out)
+    minx, miny, maxx, maxy = box
+    w, h = maxx - minx, maxy - miny
+    head = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{minx:.0f} {miny:.0f} {w:.0f} {h:.0f}" '
+            f'width="{w:.0f}" height="{h:.0f}" style="max-width:{1.45 * w:.0f}px" class="diagram" role="img" aria-label="{html.escape(m.kind_name)} state diagram">',
+            "<defs>",
+            '<marker id="arrow" viewBox="0 0 12 10" refX="11" refY="5" markerWidth="9" markerHeight="7.5" orient="auto-start-reverse">'
+            '<path d="M0,0.8 L12,5 L0,9.2 L3.2,5 z" fill="var(--ink, #ebe7de)"/></marker>',
+            f"<style>{STYLE}</style>", "</defs>",
+            f'<rect class="bg" x="{minx:.0f}" y="{miny:.0f}" width="{w:.0f}" height="{h:.0f}"/>']
+    return "\n".join(head + out + ["</svg>"])

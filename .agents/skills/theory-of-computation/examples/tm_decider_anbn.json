@@ -1,0 +1,104 @@
+{
+ "name": "tm_decider_anbn",
+ "type": "tm",
+ "mode": "decide",
+ "title": "aⁿbⁿ by marking (Example 4, p. 17)",
+ "language": "\\{\\, a^nb^n : n \\ge 0 \\,\\}",
+ "alphabet": "ab",
+ "tape_alphabet": "ab#$",
+ "start": "q0",
+ "accept_state": "qacc",
+ "reject_state": "qrej",
+ "delta": {
+  "q0": [
+   "# -> R q1"
+  ],
+  "q1": [
+   "$ -> R q1",
+   "a -> $,R q2",
+   "# -> S qacc",
+   "b -> S qrej"
+  ],
+  "q2": [
+   "a,$ -> R q2",
+   "b -> $,R q3",
+   "# -> S qrej"
+  ],
+  "q3": [
+   "b,# -> L q4",
+   "a -> S qrej"
+  ],
+  "q4": [
+   "a,b,$ -> L q4",
+   "# -> R q1"
+  ]
+ },
+ "labels": {
+  "qacc": "q_acc",
+  "qrej": "q_rej"
+ },
+ "tests": {
+  "accept": [
+   "",
+   "ab",
+   "aabb",
+   "aaabbb"
+  ],
+  "reject": [
+   "a",
+   "b",
+   "ba",
+   "aab",
+   "abb",
+   "abab",
+   "aabbb"
+  ]
+ },
+ "layout": {
+  "q0": [
+   0,
+   0
+  ],
+  "q1": [
+   170,
+   0
+  ],
+  "q2": [
+   340,
+   0
+  ],
+  "q3": [
+   510,
+   0
+  ],
+  "q4": [
+   680,
+   0
+  ],
+  "qacc": [
+   170,
+   160
+  ],
+  "qrej": [
+   470,
+   170
+  ]
+ },
+ "loops": {
+  "q1": "top",
+  "q2": "top",
+  "q4": "right"
+ },
+ "notes": {
+  "q1": "skip $; mark the next a",
+  "q2": "skip a's and $; mark the first b",
+  "q3": "check what follows the marked b",
+  "q4": "return to the left end (L#)"
+ },
+ "edges": {
+  "q4->q1": {
+   "curve": 0.55,
+   "label_offset": 10
+  }
+ }
+}

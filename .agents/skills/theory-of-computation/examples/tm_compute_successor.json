@@ -1,0 +1,83 @@
+{
+ "name": "tm_compute_successor",
+ "type": "tm",
+ "mode": "compute",
+ "title": "Successor f(n) = n + 1 in binary",
+ "language": "\\#\\omega\\underline{\\#} \\longmapsto \\#\\,\\mathrm{bin}(\\mathrm{dec}(\\omega)+1)\\,\\underline{\\#}",
+ "description": "A direct design (not the lecture's SH_R/SH_L composition): add 1 from the right with a carry; if every bit was 1, the carry runs off the left end, so rewrite 0…0 as 10…0.",
+ "alphabet": "01",
+ "tape_alphabet": "01#",
+ "start": "q0",
+ "halt": [
+  "h"
+ ],
+ "delta": {
+  "q0": [
+   "# -> L q1"
+  ],
+  "q1": [
+   "1 -> 0,L q1",
+   "0 -> 1,R q2",
+   "# -> R q3"
+  ],
+  "q2": [
+   "0,1 -> R q2",
+   "# -> S h"
+  ],
+  "q3": [
+   "0 -> 1,R q4"
+  ],
+  "q4": [
+   "0 -> R q4",
+   "# -> 0,R h"
+  ]
+ },
+ "notes": {
+  "q0": "step onto the last bit",
+  "q1": "carry: turn trailing 1s into 0s, moving left",
+  "q2": "no carry left: walk back to the blank after the number",
+  "q3": "carry ran off the left end: the number was 1…1, now 0…0",
+  "q4": "first bit set to 1; append one more 0",
+  "h": "tape is #bin(n+1)#̲"
+ },
+ "layout": {
+  "q0": [
+   0,
+   0
+  ],
+  "q1": [
+   170,
+   0
+  ],
+  "q2": [
+   340,
+   0
+  ],
+  "h": [
+   510,
+   0
+  ],
+  "q3": [
+   170,
+   160
+  ],
+  "q4": [
+   340,
+   160
+  ]
+ },
+ "loops": {
+  "q1": "top",
+  "q2": "top",
+  "q4": "bottom"
+ },
+ "tests": {
+  "outputs": {
+   "0": "1",
+   "1": "10",
+   "101": "110",
+   "111": "1000",
+   "1011": "1100"
+  }
+ }
+}

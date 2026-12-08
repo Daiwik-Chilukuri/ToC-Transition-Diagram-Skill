@@ -1,0 +1,164 @@
+{
+ "name": "tm_copy",
+ "type": "tm",
+ "mode": "compute",
+ "title": "Copy machine",
+ "language": "\\#\\omega\\underline{\\#} \\xrightarrow{\\text{Copy}} \\#\\omega\\#\\omega\\underline{\\#}",
+ "alphabet": "ab",
+ "tape_alphabet": "ab#",
+ "start": "q0",
+ "halt": [
+  "q12"
+ ],
+ "delta": {
+  "q0": [
+   "a,b,# -> L q1"
+  ],
+  "q1": [
+   "a,b -> L q1",
+   "# -> R q2"
+  ],
+  "q2": [
+   "a -> #,R q3",
+   "b -> #,R q7",
+   "# -> R q11"
+  ],
+  "q3": [
+   "a,b -> R q3",
+   "# -> R q4"
+  ],
+  "q4": [
+   "a,b -> R q4",
+   "# -> a,S q5"
+  ],
+  "q5": [
+   "a,b -> L q5",
+   "# -> L q6"
+  ],
+  "q6": [
+   "a,b -> L q6",
+   "# -> a,R q2"
+  ],
+  "q7": [
+   "a,b -> R q7",
+   "# -> R q8"
+  ],
+  "q8": [
+   "a,b -> R q8",
+   "# -> b,S q9"
+  ],
+  "q9": [
+   "a,b -> L q9",
+   "# -> L q10"
+  ],
+  "q10": [
+   "a,b -> L q10",
+   "# -> b,R q2"
+  ],
+  "q11": [
+   "a,b -> R q11",
+   "# -> S q12"
+  ]
+ },
+ "tests": {
+  "configs": {
+   "": "##[#]",
+   "a": "#a#a[#]",
+   "b": "#b#b[#]",
+   "aa": "#aa#aa[#]",
+   "ab": "#ab#ab[#]",
+   "ba": "#ba#ba[#]",
+   "bb": "#bb#bb[#]",
+   "aaa": "#aaa#aaa[#]",
+   "aab": "#aab#aab[#]",
+   "aba": "#aba#aba[#]",
+   "abb": "#abb#abb[#]",
+   "baa": "#baa#baa[#]",
+   "bab": "#bab#bab[#]",
+   "bba": "#bba#bba[#]",
+   "bbb": "#bbb#bbb[#]",
+   "aaaa": "#aaaa#aaaa[#]",
+   "aaab": "#aaab#aaab[#]",
+   "aaba": "#aaba#aaba[#]",
+   "aabb": "#aabb#aabb[#]",
+   "abaa": "#abaa#abaa[#]",
+   "abab": "#abab#abab[#]",
+   "abba": "#abba#abba[#]",
+   "abbb": "#abbb#abbb[#]",
+   "baaa": "#baaa#baaa[#]",
+   "baab": "#baab#baab[#]",
+   "baba": "#baba#baba[#]",
+   "babb": "#babb#babb[#]",
+   "bbaa": "#bbaa#bbaa[#]",
+   "bbab": "#bbab#bbab[#]",
+   "bbba": "#bbba#bbba[#]",
+   "bbbb": "#bbbb#bbbb[#]"
+  }
+ },
+ "layout": {
+  "q0": [
+   300,
+   -150
+  ],
+  "q1": [
+   450,
+   -150
+  ],
+  "q2": [
+   450,
+   0
+  ],
+  "q3": [
+   300,
+   0
+  ],
+  "q4": [
+   150,
+   0
+  ],
+  "q5": [
+   150,
+   150
+  ],
+  "q6": [
+   300,
+   150
+  ],
+  "q7": [
+   600,
+   0
+  ],
+  "q8": [
+   750,
+   0
+  ],
+  "q9": [
+   750,
+   150
+  ],
+  "q10": [
+   600,
+   150
+  ],
+  "q11": [
+   450,
+   150
+  ],
+  "q12": [
+   450,
+   290
+  ]
+ },
+ "loops": {
+  "q1": "right",
+  "q3": "top",
+  "q4": "top",
+  "q5": "bottom",
+  "q6": "bottom",
+  "q7": "top",
+  "q8": "top",
+  "q9": "bottom",
+  "q10": "bottom",
+  "q11": "right"
+ }
+}

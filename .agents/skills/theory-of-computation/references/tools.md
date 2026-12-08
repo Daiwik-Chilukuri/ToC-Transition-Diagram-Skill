@@ -18,6 +18,7 @@ Run as `python <skill>/scripts/toc.py <command>`, where `<skill>` is the directo
 | `cfg-to-pda --grammar G --out P.json` | Theorem 1.5.3 PDA spec with labelled tests; then `render` it |
 | `cfg-to-nfa --grammar G --out N.json` | Lemma 1.2.3 (right-regular grammars only) |
 | `fa-to-cfg SPEC [--out G.json]` | Lemma 1.2.2 right-regular grammar from a DFA/NFA |
+| `pump --predicate EXPR --word W --k K [--cfl] [--i 0,2]` | try every legal split of W for one pumping length K (regular $xyz$, or $uvxyz$ with `--cfl`); print splits that survive pumping |
 
 Any grammar command accepts `--text "S -> aSb | ε; T -> ..."` instead of `--grammar`. A predicate is a Python expression in `w`, written from the problem statement: `"w.count('a') == w.count('b')"`.
 
@@ -54,6 +55,21 @@ Any grammar command accepts `--text "S -> aSb | ε; T -> ..."` instead of `--gra
 - Labels such as `q0`, `q_trap`, `(p0, q1)`, `{q0, q2}` are typeset with subscripts (`q₀`) automatically.
 - Multi-character stack symbols (e.g. grammar variables `S1`) go in list form: `["ε", ["S1"], ["a", "S1", "b"], "q"]`.
 - PDA search bounds: `stack_limit`, or `stack_limit_base` + `stack_limit_per_symbol`·|w| (default 16 + 2|w|). The report and page say when a rejection was only "within the bound".
+- **Turing machine** (`"type": "tm"`):
+
+```jsonc
+{"name": "anbn_tm", "type": "tm", "mode": "decide",        // or "compute"
+ "alphabet": "ab", "tape_alphabet": "ab#$", "blank": "#",
+ "start": "q0", "accept_state": "qacc", "reject_state": "qrej",   // compute mode: "halt": ["h"]
+ "labels": {"qacc": "q_acc", "qrej": "q_rej"},
+ "delta": {"q0": ["# -> R q1"],
+           "q1": ["$ -> R q1", "a -> $,R q2", "# -> S qacc", "b -> S qrej"],
+           "q2": [["a,$", "", "R", "q2"], ["b", "$", "R", "q3"]]},     // [read(s), write ("" = keep), move, target]
+ "tests": {"accept": ["", "ab"], "reject": ["a", "ba"], "loop": []},
+ "step_limit": 20000}
+```
+
+  Decide mode starts at $(q_0,\underline{\#}\omega)$ and compute mode at $(q_0,\#\omega\underline{\#})$. `start_tape` (e.g. `"##{w}#"`) with `start_head` (`"first"`, `"last"` or an index) sets any other start, as the building blocks need. Compute-mode tests: `"outputs": {"ab": "abb"}` (final tape $\#y\underline{\#}$), or `"configs": {"ab": "##ab[#]"}` (final tape, head in brackets, trailing blanks omitted). δ must be deterministic. Undefined pairs produce a warning; a decider that reaches one is reported as an implicit reject. Runs end as `accept`, `reject`, `halt`, `stuck`, `loop` (a configuration repeated, so it never halts), or `limit` (the step limit was reached, so it may loop).
 - The older verbose format (`states` objects with `is_start`/`is_accept`, `transitions` with `symbols` or `rules`, `test_cases`) is still accepted.
 
 Tests: always include ε, boundary lengths, and near-miss rejects. For a small alphabet, list every word up to length 4–5 that the predicate accepts and a representative set it rejects.

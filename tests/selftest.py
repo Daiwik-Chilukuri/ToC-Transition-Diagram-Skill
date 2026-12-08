@@ -13,8 +13,6 @@ Run: python tests/selftest.py [-v] [--stage N]
 """
 
 import argparse
-import contextlib
-import io
 import json
 import re
 import shutil
@@ -33,7 +31,8 @@ sys.path.insert(0, str(SCRIPTS))
 
 from toclib import grammar as G  # noqa: E402
 from toclib.machine import from_dict, load, validate  # noqa: E402
-from toclib.simulate import accepts, js_data, pda_search  # noqa: E402
+from toclib.simulate import accepts, failing_tests, js_data, pda_search  # noqa: E402
+from toclib import tm as TM  # noqa: E402
 
 MAX_LEN = 6
 
@@ -124,7 +123,8 @@ def rel(p):
 
 
 def machine_specs():
-    return sorted(FIX.glob("finite/*.json")) + sorted(FIX.glob("pushdown/*.json")) + sorted((SKILL / "examples").glob("*.json"))
+    return (sorted(FIX.glob("finite/*.json")) + sorted(FIX.glob("pushdown/*.json")) + sorted(FIX.glob("turing/*.json"))
+            + sorted((SKILL / "examples").glob("*.json")))
 
 
 def run(*args):
@@ -156,18 +156,14 @@ def stage_python(v):
     total = 0
     for p in machine_specs():
         m = load(p)
-        wrong, cut = [], 0
-        for w, exp in m.tests:
-            total += 1
-            got = accepts(m, w)
-            if m.kind == "pda" and not got and pda_search(m, w)["truncated"]:
-                cut += 1
-            if got != exp:
-                wrong.append(w or "ε")
-        if not m.tests:
+        n = len(m.tests) + len(m.loop_tests) + len(m.output_tests) + len(getattr(m, "config_tests", {}))
+        total += n
+        wrong = [w or "ε" for w, *_ in failing_tests(m)]
+        cut = sum(1 for w, e in m.tests if m.kind == "pda" and not e and pda_search(m, w)["truncated"])
+        if not n:
             st.skip(f"{rel(p)} has no tests")
             continue
-        st.check(not wrong, f"{rel(p)} ({len(m.tests)})", f"wrong on {wrong[:5]}" + (f"; {cut} bounded rejections" if cut else ""))
+        st.check(not wrong, f"{rel(p)} ({n})", f"wrong on {wrong[:5]}" + (f"; {cut} bounded rejections" if cut else ""))
     print(f"  {total} membership checks")
     return st.done()
 
@@ -176,7 +172,8 @@ NODE = r"""
 const fs = require("fs");
 const sim = fs.readFileSync(process.argv[2], "utf8");
 const jobs = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
-const out = jobs.map(job => new Function("SPEC", "words", sim + "\nreturn words.map(w => accepts(w).accepted);")(job.spec, job.words));
+const out = jobs.map(job => new Function("SPEC", "words", sim +
+  "\nreturn words.map(w => SPEC.kind === 'tm' ? tmFinal(w) : accepts(w).accepted);")(job.spec, job.words));
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -187,9 +184,11 @@ def stage_js(v):
     if not node:
         st.skip("node not installed")
         return st.done()
-    specs = [p for p in machine_specs() if load(p).tests]
+    def words_of(m):
+        return list(dict.fromkeys([w for w, _ in m.tests] + m.loop_tests + list(m.output_tests) + list(getattr(m, "config_tests", {}))))
+    specs = [p for p in machine_specs() if words_of(load(p))]
     machines = [load(p) for p in specs]
-    jobs = [{"spec": js_data(m), "words": [w for w, _ in m.tests]} for m in machines]
+    jobs = [{"spec": js_data(m), "words": words_of(m)} for m in machines]
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "jobs.json").write_text(json.dumps(jobs), encoding="utf-8")
         (Path(tmp) / "h.js").write_text(NODE, encoding="utf-8")
@@ -199,6 +198,15 @@ def stage_js(v):
         st.check(False, "node harness", proc.stderr[:400])
         return st.done()
     for p, m, got in zip(specs, machines, json.loads(proc.stdout)):
+        if m.kind == "tm":
+            wrong = []
+            for w, g in zip(words_of(m), got):
+                r = TM.run(m, w, keep=False)
+                q, tape, head = r["configs"][-1]
+                if (g["status"], g["state"], g["tape"].rstrip(m.blank), g["head"]) != (r["status"], q, "".join(tape).rstrip(m.blank), head):
+                    wrong.append(w or "ε")
+            st.check(not wrong, f"{rel(p)} (JS, final configurations)", f"differs on {wrong[:5]}")
+            continue
         wrong = [w or "ε" for (w, e), g in zip(m.tests, got) if g != e]
         st.check(not wrong, f"{rel(p)} (JS)", f"wrong on {wrong[:5]}")
     return st.done()
@@ -293,6 +301,15 @@ def stage_cli(v):
         st.check(r.returncode == 1 and "'ba'" in r.stdout, "compare reports shortest counterexample", r.stdout)
         r = run("cfg-to-pda", "--grammar", SKILL / "examples" / "grammar_anbn.cfg", "--out", t / "pda.json")
         st.check(r.returncode == 0 and run("render", t / "pda.json").returncode == 0, "cfg-to-pda output renders", r.stderr)
+        r = run("pump", "--cfl", "--predicate", "(m:=__import__('re').fullmatch('(a*)(b*)(c*)',w)) and len(m[1])==len(m[2])==len(m[3])",
+                "--word", "aaabbbccc", "--k", "3")
+        st.check(r.returncode == 0 and "Every one" in r.stdout, "pump confirms a^k b^k c^k as a CFL witness", r.stdout + r.stderr)
+        r = run("pump", "--cfl", "--predicate", "w.count('a') == w.count('b')", "--word", "abab", "--k", "4")
+        st.check(r.returncode == 1 and "survive" in r.stdout, "pump rejects a bad witness", r.stdout + r.stderr)
+        r = run("trace", FIX / "turing" / "tm_anbn.json", "aabb")
+        st.check(r.returncode == 0 and "(q4, #$a[$]b)" in r.stdout and "accepted" in r.stdout, "TM trace matches the lecture (p. 17)", r.stdout + r.stderr)
+        r = run("render", SKILL / "examples" / "tm_compute_successor.json", "--out", t)
+        st.check(r.returncode == 0 and "with output '1100'" in r.stdout, "TM compute render reports output", r.stdout + r.stderr)
         r = run("check", "--text", "S -> aS | A")
         st.check(r.returncode == 2 and "has no rules" in r.stderr, "undefined variable reported", r.stderr)
     return st.done()

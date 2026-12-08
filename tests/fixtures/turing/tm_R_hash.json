@@ -1,0 +1,62 @@
+{
+ "name": "tm_R_hash",
+ "type": "tm",
+ "mode": "compute",
+ "title": "R#: find the next blank to the right",
+ "language": "\\underline{\\#}\\omega\\# \\xrightarrow{R_\\#} \\#\\omega\\underline{\\#}",
+ "alphabet": "ab",
+ "tape_alphabet": "ab#",
+ "start": "q0",
+ "halt": [
+  "q2"
+ ],
+ "delta": {
+  "q0": [
+   "a,b,# -> R q1"
+  ],
+  "q1": [
+   "a,b -> R q1",
+   "# -> S q2"
+  ]
+ },
+ "tests": {
+  "configs": {
+   "": "#[#]",
+   "a": "#a[#]",
+   "b": "#b[#]",
+   "aa": "#aa[#]",
+   "ab": "#ab[#]",
+   "ba": "#ba[#]",
+   "bb": "#bb[#]",
+   "aaa": "#aaa[#]",
+   "aab": "#aab[#]",
+   "aba": "#aba[#]",
+   "abb": "#abb[#]",
+   "baa": "#baa[#]",
+   "bab": "#bab[#]",
+   "bba": "#bba[#]",
+   "bbb": "#bbb[#]",
+   "aaaa": "#aaaa[#]",
+   "aaab": "#aaab[#]",
+   "aaba": "#aaba[#]",
+   "aabb": "#aabb[#]",
+   "abaa": "#abaa[#]",
+   "abab": "#abab[#]",
+   "abba": "#abba[#]",
+   "abbb": "#abbb[#]",
+   "baaa": "#baaa[#]",
+   "baab": "#baab[#]",
+   "baba": "#baba[#]",
+   "babb": "#babb[#]",
+   "bbaa": "#bbaa[#]",
+   "bbab": "#bbab[#]",
+   "bbba": "#bbba[#]",
+   "bbbb": "#bbbb[#]"
+  }
+ },
+ "start_tape": "#{w}#",
+ "start_head": "first",
+ "loops": {
+  "q1": "top"
+ }
+}

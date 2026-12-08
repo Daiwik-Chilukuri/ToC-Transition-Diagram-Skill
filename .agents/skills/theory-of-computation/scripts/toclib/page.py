@@ -16,7 +16,7 @@ def asset(name):
         return f.read()
 
 
-TEX_PLAIN = [(r"\\emptyset", "∅"), (r"\\varepsilon", "ε"), (r"\\vdash", "⊢"), (r"\\Rightarrow", "⇒"), (r"\\to", "→"),
+TEX_PLAIN = [(r"\\emptyset", "∅"), (r"\\varepsilon", "ε"), (r"\\vdash", "⊢"), (r"\\Rightarrow", "⇒"), (r"\\longmapsto", "⟼"), (r"\\mapsto", "↦"), (r"\\longrightarrow", "⟶"), (r"\\to", "→"),
              (r"\\in", "∈"), (r"\\mid", "|"), (r"\\delta", "δ"), (r"\\Sigma", "Σ"), (r"\\Gamma", "Γ"), (r"\\beta", "β"),
              (r"\\gamma", "γ"), (r"\\ge", "≥"), (r"\\le", "≤"), (r"\\cup", "∪"), (r"\\cap", "∩"), (r"\\neq", "≠"),
              (r"\\mathcal ?\{?V\}?", "V"), (r"\\mathcal ?\{?L\}?", "L"), (r"\\quad", "   "), (r"\\dots", "…"),
@@ -29,8 +29,15 @@ def tex_plain(tex):
     import re
     s = re.sub(r"\\begin\{aligned\}|\\end\{aligned\}", "", tex)
     s = re.sub(r"\\(?:mathtt|mathit|text|mathrm|mathbf)\{([^{}]*)\}", r"\1", s)
+    for name, ch in (("alpha", "α"), ("beta", "β"), ("gamma", "γ"), ("delta", "δ"), ("sigma", "σ"), ("omega", "ω"),
+                     ("phi", "φ"), ("Sigma", "Σ"), ("Gamma", "Γ"), ("ldots", "…"), ("cdots", "⋯"), ("times", "×"),
+                     ("setminus", "∖"), ("notin", "∉"), ("overline", "")):
+        s = s.replace("\\" + name, ch)
     for pat, rep in TEX_PLAIN:
         s = re.sub(pat, rep, s)
+    s = re.sub(r"\\underline\{([^{}]*)\}", lambda mt: "".join(c + "\u0332" for c in mt.group(1)), s)
+    s = re.sub(r"\\xrightarrow\{([^{}]*)\}", r" —\1→ ", s)
+    s = re.sub(r"\\(?:tilde|widetilde)\{?(.)\}?", lambda mt: mt.group(1) + "\u0303", s)
     s = re.sub(r"_\{([^{}]*)\}", r"\1", s)
     s = re.sub(r"\^\{([^{}]*)\}", r"^\1", s)
     s = s.replace("{*}", "*").replace("{", "").replace("}", "").replace("\x01", "{").replace("\x02", "}")
@@ -77,11 +84,24 @@ def tuple_tex(m):
     Q = _set([m.tex(q) for q in m.states])
     S = _set([word_tex(a) for a in m.alphabet])
     F = _set([m.tex(q) for q in m.states if q in m.accept])
+    if m.kind == "tm":
+        G = _set([word_tex(g) for g in m.tape_alphabet])
+        H = _set([m.tex(q) for q in m.states if q in m.halting])
+        return (rf"M = (Q, \Sigma, \Gamma, \delta, {m.tex(m.start)}, H),\quad Q = {Q},\ \Sigma = {S},\ "
+                rf"\Gamma = {G},\ H = {H}")
     if m.kind == "pda":
         G = _set([word_tex(g) for g in m.stack_alphabet])
         return (rf"P = (Q, \Sigma, \Gamma, \delta, s, F),\quad Q = {Q},\ \Sigma = {S},\ \Gamma = {G},\ "
                 rf"s = {m.tex(m.start)},\ F = {F}")
     return rf"M = (Q, \Sigma, \delta, s, F),\quad Q = {Q},\ \Sigma = {S},\ s = {m.tex(m.start)},\ F = {F}"
+
+
+def tm_convention_text(m):
+    start = ("(q₀, #̲ω): the head starts on the leftmost square" if m.mode == "decide"
+             else "(q₀, #ω#̲): the head starts on the blank just after ω")
+    end = ("it accepts or rejects by entering q_acc or q_rej" if m.mode == "decide"
+           else "on halting with tape #y#̲ the output is y")
+    return f"Start configuration {start}; {end}. A left move on the leftmost square stays put."
 
 
 def acceptance_text(m):
@@ -92,6 +112,20 @@ def acceptance_text(m):
 
 def table_rows(m):
     """(header cells, rows) as TeX strings; first cell of each row is the state with →/∗ marks."""
+    if m.kind == "tm":
+        header = [r"\delta"] + [word_tex(g) for g in m.tape_alphabet]
+        rows = []
+        for q in sorted(m.states, key=lambda q: q in m.halting):
+            mark = r"\to " if q == m.start else ""
+            if q in m.halting:
+                rows.append([mark + m.tex(q)] + [r"\text{halt}"] * len(m.tape_alphabet))
+                continue
+            cells = []
+            for g in m.tape_alphabet:
+                t = m.tm.get((q, g))
+                cells.append(rf"({m.tex(t[2])}, {word_tex(t[0])}, {t[1]})" if t else r"\text{—}")
+            rows.append([mark + m.tex(q)] + cells)
+        return header, rows
     if m.kind == "pda":
         header = [r"\text{argument}", r"\text{contains}"]
         rows = []
@@ -124,13 +158,20 @@ def machine_page(m, sample):
     start_tex = m.tex(m.start)
     caption = ("State diagram. Double circles mark accepting states; the free arrow marks the start state "
                f"{m_(start_tex, m.label(m.start))}.")
+    if m.kind == "tm":
+        keep, write, dollar = m_(r"a, b \to R", "a, b → R"), m_(r"a \to \$, R", "a → $, R"), m_(r"\$", "$")
+        start_m = m_(start_tex, m.label(m.start))
+        halting = "; halting states are drawn with a double circle. " if m.mode == "compute" else ". "
+        caption = (f"State diagram. The free arrow marks the start state {start_m}{halting}"
+                   f"A label {keep} moves right without changing the symbol; {write} writes {dollar} and then moves.")
     if m.kind == "pda":
         lab, a, beta, gamma = m_(r"a, \beta \to \gamma", "a, β → γ"), m_("a"), m_(r"\beta", "β"), m_(r"\gamma", "γ")
         caption += f" An edge label {lab} reads {a}, pops {beta}, and pushes {gamma} (strings written top first)."
     body = [f'<figure><div class="canvas">{svg}</div><figcaption><b>Figure 1.</b> {caption}</figcaption></figure>']
 
     kind_hint = {"dfa": "the unique run", "nfa": "the set of active states after each symbol (ε-closures included)",
-                 "pda": "every reachable configuration (state, unread input, stack) and, on acceptance, one witness computation"}[m.kind]
+                 "pda": "every reachable configuration (state, unread input, stack) and, on acceptance, one witness computation",
+                 "tm": "one configuration per move, with the head's square underlined; Step makes one move"}[m.kind]
     body.append(f"""<section><h2>Run the machine</h2>
 <p class="muted">Type a string and press Enter. The trace shows {kind_hint}.</p>
 <div class="console">
@@ -151,8 +192,9 @@ def machine_page(m, sample):
     header, rows = table_rows(m)
     thead = "".join(f"<th>{m_(h)}</th>" for h in header)
     tbody = "".join("<tr>" + f"<th>{m_(r[0])}</th>" + "".join(f"<td>{m_(c)}</td>" for c in r[1:]) + "</tr>" for r in rows)
-    legend = ("Rows marked → start, ∗ accept." if m.kind != "pda"
-              else f"The machine {acceptance_text(m)}. Empty entries of δ are ∅ and omitted.")
+    legend = ("Rows marked → start, ∗ accept." if m.kind not in ("pda", "tm")
+              else f"The machine {acceptance_text(m)}. Empty entries of δ are ∅ and omitted." if m.kind == "pda"
+              else "Entry (q′, σ′, Y) means: enter q′, write σ′, move Y. — marks an undefined pair. " + tm_convention_text(m))
     body.append(f"""<section><h2>Formal definition</h2>
 <div class="tuple">{m_(tuple_parts(m)[0], display=True)}<p class="components">where {m_(tuple_parts(m)[1])}.</p></div>
 <div class="tablewrap"><table class="delta"><thead><tr>{thead}</tr></thead><tbody>{tbody}</tbody></table></div>
@@ -173,12 +215,14 @@ def markdown(m, words, files):
     out = [f"**{m.kind_name}** — ${tuple_tex(m)}$", ""]
     if m.kind == "pda":
         out += [f"Acceptance: the machine {acceptance_text(m)}.", ""]
+    if m.kind == "tm":
+        out += [tm_convention_text(m), ""]
     header, rows = table_rows(m)
     out.append("| " + " | ".join(f"${h}$" for h in header) + " |")
     out.append("|" + "---|" * len(header))
     for r in rows:
         out.append("| " + " | ".join(f"${c}$" for c in r) + " |")
-    if m.kind != "pda":
+    if m.kind not in ("pda", "tm"):
         out.append("")
         out.append("(→ start, * accepting" + (", empty set = no move" if m.kind == "nfa" else "") + ")")
     if words:
@@ -277,10 +321,15 @@ def grammar_page(g, word, trees, count):
     shown = "infinitely many (a derivation cycle can be repeated)" if count == math.inf else str(count)
     verdict = ("two distinct parse trees for the same string: the grammar is <strong>ambiguous</strong>."
                if len(trees) >= 2 else "a unique parse tree for this string.")
+    head_tex = (rf"G = (\mathcal V, \Sigma, R, {symbol_tex(g, g.start)}),\quad \mathcal V = "
+                + _set([symbol_tex(g, v) for v in g.variables]) + r",\ \Sigma = " + _set([word_tex(t) for t in g.terminals]))
+    head_m = m_(head_tex, display=True)
+    rules_m = m_(grammar_rules_tex(g), "; ".join(g.rules_text()), display=True)
+    word_m = m_(word_tex(word), word or "ε")
     body = [f"""<section><h2>Grammar</h2>
-<div class="tuple">{m_(rf"G = (\mathcal V, \Sigma, R, {symbol_tex(g, g.start)}),\quad \mathcal V = {_set([symbol_tex(g, v) for v in g.variables])},\ \Sigma = {_set([word_tex(t) for t in g.terminals])}", display=True)}</div>
-<div class="tuple">{m_(grammar_rules_tex(g), "\n".join(g.rules_text()), display=True)}</div>
-<p class="muted">String {m_(word_tex(word), word or "ε")}: parse trees = {shown}; shown below, {verdict}</p></section>"""]
+<div class="tuple">{head_m}</div>
+<div class="tuple">{rules_m}</div>
+<p class="muted">String {word_m}: parse trees = {shown}; shown below, {verdict}</p></section>"""]
     for k, t in enumerate(trees, 1):
         body.append(f"""<section><h2>Parse tree {k}</h2>
 <p class="derivation">{m_(derivation_tex(g, t))}</p>

@@ -119,11 +119,18 @@ def pda_search(m, word):
 
 
 def accepts(m, word):
+    if m.kind == "tm":
+        from .tm import accepts as tm_accepts
+        return tm_accepts(m, word)
     return pda_search(m, word)["accepted"] if m.kind == "pda" else fa_accepts(m, word)
 
 
 def failing_tests(m):
-    return [(w, e) for w, e in m.tests if accepts(m, w) != e]
+    """[(word, expected-description, got-description)] for every disagreeing test."""
+    if m.kind == "tm":
+        from .tm import failing
+        return failing(m)
+    return [(w, "accept" if e else "reject", "reject" if e else "accept") for w, e in m.tests if accepts(m, w) != e]
 
 
 # -----------------------------------------------------------------------------
@@ -150,6 +157,8 @@ def trace(m, word):
     {'accepted', 'tex', 'text', 'note'}: the DFA run, the NFA active-set run
     (ε-closures applied), or one accepting PDA computation.
     """
+    if m.kind == "tm":
+        return tm_trace(m, word)
     if m.kind == "pda":
         res = pda_search(m, word)
         if res["accepted"]:
@@ -179,11 +188,31 @@ def trace(m, word):
     return {"accepted": ok, "tex": r" \vdash ".join(tex_parts), "text": " ⊢ ".join(text_parts), "note": note}
 
 
+def tm_trace(m, word, max_shown=40):
+    from .tm import config_tex, config_text, run
+    r = run(m, word)
+    cs = r["configs"]
+    shown = cs if len(cs) <= max_shown else cs[: max_shown // 2] + [None] + cs[-max_shown // 2:]
+    tex = r" \vdash ".join(r"\cdots" if c is None else config_tex(m, *c) for c in shown)
+    text = " ⊢ ".join("…" if c is None else config_text(m, *c) for c in shown)
+    st = r["status"]
+    note = {"accept": f"accepted: halted in {m.label(m.accept_state) if m.mode == 'decide' else ''} after {r['steps']} steps",
+            "reject": f"rejected: halted in {m.label(getattr(m, 'reject_state', ''))} after {r['steps']} steps",
+            "halt": (f"halted after {r['steps']} steps with output " + (f"'{r['output'] or 'ε'}'" if r["output"] is not None
+                     else "undefined (tape is not of the form #y#̲)")),
+            "stuck": f"no move defined in {m.label(cs[-1][0])} on '{(cs[-1][1] + [m.blank])[cs[-1][2]]}' (implicit reject)",
+            "loop": f"runs forever: configuration repeated after {r['steps']} steps",
+            "limit": f"no halt within {r['steps']} steps (may loop; step limit)"}[st]
+    return {"accepted": st == "accept", "tex": tex, "text": text, "note": note, "status": st}
+
+
 def pick_trace_words(m, k=2):
     """Representative accepted and rejected test words (prefer mid-length, nonempty)."""
     def best(words):
         words = sorted(set(words), key=lambda w: (abs(len(w) - 4) + (len(w) == 0) * 3, w))
         return words[:1]
+    if m.kind == "tm" and m.mode == "compute":
+        return best(list(m.output_tests) + list(getattr(m, "config_tests", {})))
     acc = best([w for w, e in m.tests if e])
     rej = best([w for w, e in m.tests if not e])
     return acc + rej
@@ -201,6 +230,10 @@ def js_data(m):
         "tex": {q: m.tex(q) for q in m.states},
         "label": {q: m.label(q) for q in m.states},
     }
+    if m.kind == "tm":
+        from .tm import js_data as tm_js
+        data.update(tm_js(m))
+        return data
     if m.kind == "pda":
         from .machine import rule_text
         data.update({
