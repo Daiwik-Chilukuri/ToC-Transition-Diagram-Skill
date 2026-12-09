@@ -101,19 +101,19 @@ kbd { font: .75rem var(--mono); border: 1px solid var(--rule); border-bottom-wid
 }
 
 ol.trace, ol.witness { list-style: none; margin: 14px 0 0; padding: 0; counter-reset: step -1; }
-ol.trace li, ol.witness li {
+ol.trace > li, ol.witness li {
   counter-increment: step; position: relative; padding: 3px 0 3px 58px; color: var(--muted); overflow-x: auto;
 }
-ol.trace li::before, ol.witness li::before {
+ol.trace > li::before, ol.witness li::before {
   content: counter(step); position: absolute; left: 0; width: 28px; text-align: right;
   font: .75rem/2.2 var(--mono); color: var(--faint);
 }
-ol.trace li + li:not(.meta)::after, ol.witness li + li::after {
+ol.trace > li + li:not(.meta)::after, ol.witness li + li::after {
   content: "⊢"; position: absolute; left: 38px; top: 5px; color: var(--faint); font-size: .95rem;
 }
-ol.trace li.now { color: var(--ink); }
-ol.trace li.meta { color: var(--faint); font-size: .92rem; }
-ol.trace li.meta::before { content: ""; }
+ol.trace > li.now { color: var(--ink); }
+ol.trace > li.meta { color: var(--faint); font-size: .92rem; }
+ol.trace > li.meta::before { content: ""; }
 ol.witness { margin-top: 8px; }
 ol.witness li { color: var(--ink); }
 
