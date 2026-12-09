@@ -164,6 +164,9 @@ def machine_page(m, sample):
         halting = "; halting states are drawn with a double circle. " if m.mode == "compute" else ". "
         caption = (f"State diagram. The free arrow marks the start state {start_m}{halting}"
                    f"A label {keep} moves right without changing the symbol; {write} writes {dollar} and then moves.")
+        if getattr(m, "hide_reject", False) and m.mode == "decide":
+            rej = m_(m.tex(m.reject_state), m.label(m.reject_state))
+            caption += f" Moves into {rej} are not drawn: every pair without an edge goes to {rej} (see the δ-table)."
     if m.kind == "pda":
         lab, a, beta, gamma = m_(r"a, \beta \to \gamma", "a, β → γ"), m_("a"), m_(r"\beta", "β"), m_(r"\gamma", "γ")
         caption += f" An edge label {lab} reads {a}, pops {beta}, and pushes {gamma} (strings written top first)."

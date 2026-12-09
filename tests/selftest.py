@@ -234,6 +234,23 @@ def stage_pages(v):
                 if "$" not in r.stdout or "Traces" not in r.stdout:
                     problems.append("report missing tuple/traces")
             st.check(not problems, rel(p), "; ".join(problems))
+        # hide_reject: q_rej and its edges leave the diagram, the caption says so, δ keeps them
+        src = json.loads((SKILL / "examples" / "tm_decider_anbn.json").read_text(encoding="utf-8"))
+        src.update(name="hide_reject_check", hide_reject=True)
+        spec_p = Path(tmp) / "hide_reject_check.json"
+        spec_p.write_text(json.dumps(src), encoding="utf-8")
+        r = run("render", str(spec_p), "--out", tmp)
+        problems = [] if r.returncode == 0 else [r.stderr.strip()[:300]]
+        if not problems:
+            svg = (Path(tmp) / "hide_reject_check.svg").read_text(encoding="utf-8")
+            page = (Path(tmp) / "hide_reject_check.html").read_text(encoding="utf-8")
+            if 'data-state="qrej"' in svg or 'data-state="qacc"' not in svg:
+                problems.append("q_rej still drawn (or q_acc missing)")
+            if "are not drawn" not in page:
+                problems.append("caption does not state the q_rej convention")
+            if "(q_{\\text{rej}}" not in r.stdout:
+                problems.append("δ-table lost the q_rej moves")
+        st.check(not problems, "hide_reject option", "; ".join(problems))
     return st.done()
 
 

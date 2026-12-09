@@ -77,9 +77,11 @@ def render(m):
     for q in m.states:
         radius[q] = R if _visual_len(m.label(q)) <= 3 else radius[q]
 
-    pts = list(m.pos.values()) or [(0, 0)]
+    # TM option "hide_reject": leave q_rej and the moves into it out of the drawing (they stay in δ)
+    hidden = {m.reject_state} if m.kind == "tm" and getattr(m, "hide_reject", False) and m.mode == "decide" else set()
+    pts = [p for q, p in m.pos.items() if q not in hidden] or [(0, 0)]
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    edges = m.edges()
+    edges = [e for e in m.edges() if e[0] not in hidden and e[1] not in hidden]
     n_lines = max([len(lines) for _, _, lines in edges] + [1])
     pad_y = R + 34 + LINE * n_lines
     pad_x = R + 24
@@ -157,7 +159,7 @@ def render(m):
                 curve = 26
             else:
                 for q, (ox, oy) in m.pos.items():
-                    if q in (a, b):
+                    if q in (a, b) or q in hidden:
                         continue
                     proj = (ox - x1) * ux + (oy - y1) * uy
                     if 10 < proj < dist - 10 and abs((ox - x1) * nx + (oy - y1) * ny) < radius[q] + 16:
@@ -200,7 +202,7 @@ def render(m):
         out.append(_text(lx, ly, lines))
 
     for q in m.states:
-        if q not in m.pos:
+        if q not in m.pos or q in hidden:
             continue
         x, y = m.pos[q]
         r = radius[q]

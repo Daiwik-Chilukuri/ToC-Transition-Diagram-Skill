@@ -33,6 +33,7 @@ def parse(m, d):
     m.blank = str(d.get("blank", "#"))
     m.step_limit = int(d.get("step_limit", DEFAULT_STEP_LIMIT))
     m.require_total = bool(d.get("require_total", False))
+    m.hide_reject = bool(d.get("hide_reject", False))   # diagram only: omit q_rej and the moves into it
     m.start_tape = d.get("start_tape")          # e.g. "##{w}#" (building blocks such as SH_L)
     m.start_head = d.get("start_head")          # int, "first", or "last"
     gamma = d.get("tape_alphabet")

@@ -37,6 +37,8 @@ Building blocks state their own start tapes (e.g. $R_\#$ starts at $\underline{\
 
 In the decider diagrams the notes draw $q_{acc}$ and $q_{rej}$ as plain circles, not double circles.
 
+The notes draw every move into $q_{rej}$. When those edges would swamp a large decider, set `"hide_reject": true` in the spec: the diagram then leaves them out and its caption states that every pair without an edge goes to $q_{rej}$, while the δ-table stays complete.
+
 ## 3. Building blocks (§1.1)
 
 | Machine | Effect | Idea |
@@ -67,7 +69,9 @@ Start at $(q_0,\underline{\#}\omega)$, so the first move is almost always $\#\to
 1. **Regular languages:** scan left to right, always moving $R$, and simulate a DFA. On the blank after the input, go to $q_{acc}$ or $q_{rej}$. Examples: contains $a$, contains $101$, even number of $0$s (p. 15). This answers Exercise 1.2.5 (DFA → TM).
 2. **Mark and match:** for $a^nb^n$, each pass replaces one $a$ and one $b$ with a fresh symbol $\$\notin\Sigma$, then returns left with an $L_\#$ loop. Reject when the order is wrong or one kind runs out; accept when only $\$$'s remain. $a^nb^nc^n$ marks one of each per pass. #a = #b marks one $a$ with one $b$ in either order (p. 23).
 3. **Halving:** for $0^{2^k}$, each pass crosses off every other $0$; reject if an odd number $>1$ remain; accept when exactly one is left (p. 20).
-4. **Several tapes:** for $\{\omega\omega\}$, copy the input to tape 2, find the midpoint, copy the first half to tape 3, then compare tapes 2 and 3 symbol by symbol (pp. 24–26). For a single tape, mark the two halves alternately to find the middle, then compare by marking.
+   The same idea with thirds decides $a^{3^k}$: keep one $a$ in every three, reject when a pass sees a count $\not\equiv 0 \pmod 3$ (other than exactly one $a$), accept when exactly one is left (Ex 1.2.9 #11).
+   **Check the shape first:** for $a^mb^mc^nd^m$ or $a^nb^nc^nd^n$, one left-to-right DFA pass verifies $a^*b^*c^*d^*$; the marking passes may then skip mixed symbols freely.
+4. **Several tapes:** for $\{\omega\omega\}$, copy the input to tape 2, find the midpoint, copy the first half to tape 3, then compare tapes 2 and 3 symbol by symbol (pp. 24–26). For a single tape, mark the leftmost unmarked symbol as $A/B$ and the rightmost as $X/Y$ until they meet (meeting on an $A/B$ means odd length), then cross off matching pairs with $\$$. $\omega\tilde\omega$ is the same with the comparison flipped. For $\omega\omega\omega$, mark one symbol on the left and two on the right per round (splitting off the first third), halve the right block the same way, then compare the three thirds (Ex 1.2.9 #7, #8, #10). With a separator, as in $\omega c\omega$, no middle-finding is needed: carry each symbol of the first part across the $c$.
 
 Always state what each state does and what the tape holds after each pass. That invariant is the correctness argument. A decider must halt on **every** input: check that each pass marks at least one symbol, so the number of passes is bounded.
 
