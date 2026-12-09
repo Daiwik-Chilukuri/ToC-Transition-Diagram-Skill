@@ -106,6 +106,7 @@ function tmFinal(input) {
   return { state: c.state, status: c.status, tape: c.tape.join(""), head: c.head };
 }
 function tmOutput(c) {
+  if (c.head < 1) return null;
   const t = c.tape.slice();
   while (t.length < c.head + 2) t.push(SPEC.blank);
   if (t[0] !== SPEC.blank || t[c.head] !== SPEC.blank || t.slice(c.head).some(x => x !== SPEC.blank)) return null;

@@ -49,10 +49,6 @@ def parse(m, d):
         h = d.get("halt", ["h"])
         m.halting = {str(x) for x in (h if isinstance(h, list) else [h])}
         m.accept = set(m.halting)
-    for q in sorted(m.halting):
-        if q not in m.states:
-            m.states.append(q)
-
     for src, row in d.get("delta", {}).items():
         if src not in m.states:
             m.states.append(src)
@@ -69,6 +65,10 @@ def parse(m, d):
                 if old and old != new:
                     p.append(f"TM not deterministic: δ({src}, {r}) has two different moves {old} and {new}")
                 m.tm[(src, r)] = new
+    for q in sorted(m.halting):          # halting states last, so Q reads q0, q1, …, then H
+        if q in m.states:
+            m.states.remove(q)
+        m.states.append(q)
     if not m.tape_alphabet:
         seen = list(m.alphabet) + [m.blank]
         for (q, r), (w, _, _) in m.tm.items():
@@ -136,8 +136,10 @@ def validate(m):
         (errs if m.require_total else warns).append(msg)
     if getattr(m, "start_tape", None) and "{w}" not in m.start_tape:
         errs.append("start_tape must contain {w} where the input goes")
+    # building blocks with a custom start tape may receive several blank-separated words
+    allowed = sigma | ({m.blank} if getattr(m, "start_tape", None) else set())
     for w in list(m.output_tests) + m.loop_tests + list(getattr(m, "config_tests", {})):
-        bad = sorted(set(w) - sigma)
+        bad = sorted(set(w) - allowed)
         if bad:
             errs.append(f"test '{w}' uses symbols outside Σ: {bad}")
     m.warnings = warns
@@ -217,6 +219,8 @@ def run(m, word, limit=None, keep=True):
 
 def output_of(m, tape, head):
     """y when the tape reads #y#̲ (head on the blank right after y), else None."""
+    if head < 1:                         # #y#̲ needs the leading blank to the left of the head
+        return None
     t = list(tape) + [m.blank] * (head + 2 - len(tape))
     if t[0] != m.blank or t[head] != m.blank or any(c != m.blank for c in t[head:]):
         return None
